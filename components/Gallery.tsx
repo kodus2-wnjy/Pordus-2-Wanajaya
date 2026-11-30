@@ -24,10 +24,8 @@ import { GALLERY_ITEMS, GalleryItem } from '@/data/pordusData';
 import GalleryUploadForm from '@/components/GalleryUploadForm';
 import GalleryEditModal from '@/components/GalleryEditModal';
 import CompactPagination from '@/components/CompactPagination';
-import DriveAdminBanner from '@/components/DriveAdminBanner';
-import { useDriveSync } from '@/components/DriveSyncProvider';
+import { useAdminData } from '@/components/AdminDataProvider';
 import { compareIndonesianDates, formatDateDDMMYYYY } from '@/lib/matchDateTime';
-import type { DriveGalleryItem } from '@/lib/googleDriveStorage';
 
 interface GalleryProps {
   isAdmin: boolean;
@@ -55,10 +53,10 @@ export default function Gallery({
   const {
     galleryCustomItems: customItems,
     galleryDefaultOverrides: defaultOverrides,
-    saveGalleryItemsWithConfirm,
-    updateGalleryItemWithConfirm,
-    removeGalleryItemWithConfirm,
-  } = useDriveSync();
+    saveGalleryItems,
+    updateGalleryItem,
+    removeGalleryItem,
+  } = useAdminData();
 
   const allItems = useMemo<GalleryItem[]>(() => {
     const mergedDefaults = GALLERY_ITEMS.map(
@@ -300,12 +298,9 @@ export default function Gallery({
       onRequestAdminLogin?.();
       return false;
     }
-    const result = await saveGalleryItemsWithConfirm(newItems);
-    if (result.cancelled) {
-      return 'cancelled';
-    }
+    const result = await saveGalleryItems(newItems);
     if (!result.syncedToCloud) {
-      setSuccessMessage('Gagal mengunggah foto ke Google Drive. Pastikan akun Google Drive terhubung.');
+      setSuccessMessage('Gagal mengunggah foto ke galeri.');
       return false;
     }
     setFilter('Foto Baru');
@@ -315,20 +310,20 @@ export default function Gallery({
     onToggleUpload(false);
     const label =
       newItems.length > 1
-        ? `${newItems.length} foto baru berhasil diunggah ke Google Drive.`
-        : `Foto "${newItems[0]?.title}" berhasil diunggah ke Google Drive.`;
+        ? `${newItems.length} foto baru berhasil ditambahkan ke galeri.`
+        : `Foto "${newItems[0]?.title}" berhasil ditambahkan ke galeri.`;
     setSuccessMessage(label);
     return true;
   };
 
-  const handleDeleteCustomPhoto = async (item: DriveGalleryItem) => {
+  const handleDeleteCustomPhoto = async (item: GalleryItem) => {
     if (!isAdmin) {
       onRequestAdminLogin();
       return;
     }
     const remainingCount = customItems.filter((entry) => entry.id !== item.id).length;
-    const res = await removeGalleryItemWithConfirm(item);
-    if (res.cancelled || !res.syncedToCloud) return;
+    const res = await removeGalleryItem(item);
+    if (!res.syncedToCloud) return;
     if (activePhotoId === item.id) {
       setActivePhotoId(null);
     }
@@ -336,7 +331,7 @@ export default function Gallery({
       setFilter('Semua');
     }
     setSlideIndex(0);
-    setSuccessMessage(`Foto "${item.title}" berhasil dihapus dari Google Drive.`);
+    setSuccessMessage(`Foto "${item.title}" berhasil dihapus dari galeri.`);
   };
 
   const handleOpenEditPhoto = (item: GalleryItem) => {
@@ -357,15 +352,12 @@ export default function Gallery({
       onRequestAdminLogin();
       return false;
     }
-    const result = await updateGalleryItemWithConfirm(editingItem, patch);
-    if (result.cancelled) {
-      return 'cancelled';
-    }
+    const result = await updateGalleryItem(editingItem, patch);
     if (!result.syncedToCloud) {
       return false;
     }
     setSuccessMessage(
-      `Keterangan foto "${patch.title}" berhasil diperbarui di Google Drive.`
+      `Keterangan foto "${patch.title}" berhasil diperbarui.`
     );
     setEditingItem(null);
     return true;
@@ -553,11 +545,6 @@ export default function Gallery({
           </div>
         </div>
 
-        {/* Admin Google Drive Banner for Galeri */}
-        {isAdmin && (
-          <DriveAdminBanner contextLabel="upload, edit, dan hapus foto galeri" />
-        )}
-
         {/* Success Feedback Banner */}
         {successMessage && (
           <div className="mb-6 p-4 rounded-2xl bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-between gap-3">
@@ -689,7 +676,7 @@ export default function Gallery({
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          void handleDeleteCustomPhoto(activeSlideItem as DriveGalleryItem);
+                          void handleDeleteCustomPhoto(activeSlideItem);
                         }}
                         aria-label={`Hapus foto ${activeSlideItem.title}`}
                         title="Hapus foto unggahan"

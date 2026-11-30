@@ -18,10 +18,8 @@ interface CommentsStoreData {
 }
 
 const COMMENTS_FILE_PATH = path.join(os.tmpdir(), 'pordus2-comments.json');
-const POINTER_FILE_PATH = path.join(os.tmpdir(), 'pordus2-drive-sync.json');
 
 let memoryStore: CommentsStoreData | null = null;
-let driveSeedChecked = false;
 
 function sanitizeComment(raw: unknown): StoredComment | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -67,42 +65,6 @@ async function readStore(): Promise<CommentsStoreData> {
       memoryStore = { comments, deletedIds };
     } catch {
       memoryStore = { comments: [], deletedIds: [] };
-    }
-  }
-
-  // On cold start, optionally merge comments backed up inside the public Drive JSON if present
-  if (!driveSeedChecked) {
-    driveSeedChecked = true;
-    try {
-      const pointerRaw = await fs.readFile(POINTER_FILE_PATH, 'utf-8');
-      const pointer = JSON.parse(pointerRaw) as { fileId?: string };
-      if (pointer?.fileId && /^[a-zA-Z0-9_-]{10,128}$/.test(pointer.fileId)) {
-        const res = await fetch(
-          `https://drive.google.com/uc?export=download&id=${encodeURIComponent(pointer.fileId)}`,
-          { redirect: 'follow', cache: 'no-store' }
-        );
-        if (res.ok) {
-          const text = await res.text();
-          const data = JSON.parse(text) as { comments?: unknown[] };
-          if (Array.isArray(data.comments) && data.comments.length > 0) {
-            const deletedSet = new Set(memoryStore.deletedIds);
-            const existingMap = new Map(
-              memoryStore.comments.map((c) => [c.id, c])
-            );
-            for (const rawC of data.comments) {
-              const sanitized = sanitizeComment(rawC);
-              if (sanitized && !deletedSet.has(sanitized.id) && !existingMap.has(sanitized.id)) {
-                existingMap.set(sanitized.id, sanitized);
-              }
-            }
-            memoryStore.comments = Array.from(existingMap.values()).sort(
-              (a, b) => b.createdAt - a.createdAt
-            );
-          }
-        }
-      }
-    } catch {
-      // Ignore if pointer or Drive comments are unavailable
     }
   }
 

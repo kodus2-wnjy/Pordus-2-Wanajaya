@@ -26,8 +26,7 @@ import { MATCHES_SCHEDULE, INITIAL_STANDINGS, RW_LOGOS, MatchItem, RWStanding } 
 import MatchScheduleForm from '@/components/MatchScheduleForm';
 import MatchResultForm, { MatchResultPayload } from '@/components/MatchResultForm';
 import CompactPagination from '@/components/CompactPagination';
-import DriveAdminBanner from '@/components/DriveAdminBanner';
-import { useDriveSync } from '@/components/DriveSyncProvider';
+import { useAdminData } from '@/components/AdminDataProvider';
 import {
   compareIndonesianDates,
   compareMatchesByDateTime,
@@ -610,12 +609,12 @@ export default function HubSection({
     customMatches,
     defaultMatchOverrides,
     resultOverrides,
-    saveCustomMatchWithConfirm,
-    updateMatchScheduleWithConfirm,
-    removeCustomMatchWithConfirm,
-    saveMatchResultWithConfirm,
-    removeMatchResultWithConfirm,
-  } = useDriveSync();
+    saveCustomMatch,
+    updateMatchSchedule,
+    removeCustomMatch,
+    saveMatchResult,
+    removeMatchResult,
+  } = useAdminData();
 
   const allMatches = useMemo<MatchItem[]>(() => {
     const mergedDefaults = MATCHES_SCHEDULE.map(
@@ -671,10 +670,10 @@ export default function HubSection({
       onRequestAdminLogin('jadwal');
       return;
     }
-    const result = await saveCustomMatchWithConfirm(newMatch);
-    if (result.cancelled || !result.syncedToCloud) {
-      if (!result.cancelled && result.errorMessage) {
-        setSuccessMessage(`Gagal menyimpan jadwal ke Google Drive: ${result.errorMessage}`);
+    const result = await saveCustomMatch(newMatch);
+    if (!result.syncedToCloud) {
+      if (result.errorMessage) {
+        setSuccessMessage(`Gagal menyimpan jadwal: ${result.errorMessage}`);
       }
       return;
     }
@@ -691,7 +690,7 @@ export default function HubSection({
     setActiveTab('jadwal');
     onAdminPanelChange('none');
     setSuccessMessage(
-      `Jadwal ${newMatch.sport} (${newMatch.teamA.rw} vs ${newMatch.teamB.rw}) pada ${newMatch.date} pukul ${newMatch.time} berhasil disimpan ke Google Drive.`
+      `Jadwal ${newMatch.sport} (${newMatch.teamA.rw} vs ${newMatch.teamB.rw}) pada ${newMatch.date} pukul ${newMatch.time} berhasil disimpan.`
     );
   };
 
@@ -700,10 +699,10 @@ export default function HubSection({
       onRequestAdminLogin('edit-jadwal');
       return;
     }
-    const result = await updateMatchScheduleWithConfirm(updatedMatch);
-    if (result.cancelled || !result.syncedToCloud) {
-      if (!result.cancelled && result.errorMessage) {
-        setSuccessMessage(`Gagal memperbarui jadwal di Google Drive: ${result.errorMessage}`);
+    const result = await updateMatchSchedule(updatedMatch);
+    if (!result.syncedToCloud) {
+      if (result.errorMessage) {
+        setSuccessMessage(`Gagal memperbarui jadwal: ${result.errorMessage}`);
       }
       return;
     }
@@ -717,7 +716,7 @@ export default function HubSection({
     onAdminPanelChange('none');
     setSelectedMatchForEdit(undefined);
     setSuccessMessage(
-      `Jadwal ${updatedMatch.sport} (${updatedMatch.teamA.rw} vs ${updatedMatch.teamB.rw}) berhasil diperbarui ke ${updatedMatch.date} pukul ${updatedMatch.time} di Google Drive.`
+      `Jadwal ${updatedMatch.sport} (${updatedMatch.teamA.rw} vs ${updatedMatch.teamB.rw}) berhasil diperbarui ke ${updatedMatch.date} pukul ${updatedMatch.time}.`
     );
   };
 
@@ -726,14 +725,13 @@ export default function HubSection({
       onRequestAdminLogin('jadwal');
       return;
     }
-    const res = await removeCustomMatchWithConfirm(match);
-    if (res.cancelled) return;
+    const res = await removeCustomMatch(match);
     if (res.syncedToCloud) {
       setSuccessMessage(
-        `Jadwal ${match.sport} (${match.teamA.rw} vs ${match.teamB.rw}) berhasil dihapus dari Google Drive.`
+        `Jadwal ${match.sport} (${match.teamA.rw} vs ${match.teamB.rw}) berhasil dihapus.`
       );
     } else if (res.errorMessage) {
-      setSuccessMessage(`Gagal menghapus jadwal dari Google Drive: ${res.errorMessage}`);
+      setSuccessMessage(`Gagal menghapus jadwal: ${res.errorMessage}`);
     }
   };
 
@@ -744,10 +742,10 @@ export default function HubSection({
     }
     const targetMatch = allMatches.find((m) => m.id === matchId);
     if (!targetMatch) return;
-    const writeRes = await saveMatchResultWithConfirm(targetMatch, result);
-    if (writeRes.cancelled || !writeRes.syncedToCloud) {
-      if (!writeRes.cancelled && writeRes.errorMessage) {
-        setSuccessMessage(`Gagal menyimpan hasil ke Google Drive: ${writeRes.errorMessage}`);
+    const writeRes = await saveMatchResult(targetMatch, result);
+    if (!writeRes.syncedToCloud) {
+      if (writeRes.errorMessage) {
+        setSuccessMessage(`Gagal menyimpan hasil: ${writeRes.errorMessage}`);
       }
       return;
     }
@@ -755,7 +753,7 @@ export default function HubSection({
     onAdminPanelChange('none');
     setSelectedMatchForResult(undefined);
     setSuccessMessage(
-      `Hasil ${targetMatch.sport} (${targetMatch.teamA.rw} ${result.scoreA} - ${result.scoreB} ${targetMatch.teamB.rw}) berhasil disimpan ke Google Drive.`
+      `Hasil ${targetMatch.sport} (${targetMatch.teamA.rw} ${result.scoreA} - ${result.scoreB} ${targetMatch.teamB.rw}) berhasil disimpan.`
     );
   };
 
@@ -766,16 +764,16 @@ export default function HubSection({
     }
     const targetMatch = allMatches.find((m) => m.id === matchId);
     if (!targetMatch) return;
-    const writeRes = await removeMatchResultWithConfirm(targetMatch);
-    if (writeRes.cancelled || !writeRes.syncedToCloud) {
-      if (!writeRes.cancelled && writeRes.errorMessage) {
-        setSuccessMessage(`Gagal mereset skor di Google Drive: ${writeRes.errorMessage}`);
+    const writeRes = await removeMatchResult(targetMatch);
+    if (!writeRes.syncedToCloud) {
+      if (writeRes.errorMessage) {
+        setSuccessMessage(`Gagal mereset skor: ${writeRes.errorMessage}`);
       }
       return;
     }
     onAdminPanelChange('none');
     setSelectedMatchForResult(undefined);
-    setSuccessMessage('Skor pertandingan dikembalikan ke kondisi awal di Google Drive.');
+    setSuccessMessage('Skor pertandingan dikembalikan ke kondisi awal.');
   };
 
   const openResultFormForMatch = (matchId?: string) => {
@@ -1062,11 +1060,6 @@ export default function HubSection({
           {/* TAB 1 & TAB 2: JADWAL PERTANDINGAN / HASIL PERTANDINGAN */}
           {(activeTab === 'jadwal' || activeTab === 'hasil') && (
             <div>
-              {/* Admin Mode + Google Drive Sync Banner */}
-              {isAdmin && (
-                <DriveAdminBanner contextLabel="input jadwal dan hasil pertandingan" />
-              )}
-
               {/* Success Feedback Banner */}
               {successMessage && (
                 <div className="mb-6 p-4 rounded-2xl bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-between gap-3">

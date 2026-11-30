@@ -218,9 +218,7 @@ export default function GalleryUploadForm({
     try {
       const saved = await onAddPhotos(newItems);
       if (saved === false) {
-        setErrorMessage(
-          'Gagal menyimpan foto galeri ke Google Drive. Pastikan akun Google Drive terhubung.'
-        );
+        setErrorMessage('Gagal menyimpan foto galeri ke server. Silakan coba lagi.');
       }
     } finally {
       setIsSaving(false);

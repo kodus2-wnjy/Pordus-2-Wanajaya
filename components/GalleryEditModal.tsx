@@ -74,7 +74,7 @@ export default function GalleryEditModal({
         caption: trimmedCaption.slice(0, 500),
       });
       if (ok === false) {
-        setErrorMessage('Gagal menyimpan perubahan keterangan foto ke Google Drive. Coba lagi.');
+        setErrorMessage('Gagal menyimpan perubahan keterangan foto. Coba lagi.');
       }
     } finally {
       setIsSaving(false);

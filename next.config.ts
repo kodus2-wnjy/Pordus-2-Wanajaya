@@ -8,7 +8,7 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: false,
   },
-  // Allow access to remote image placeholder and Google Drive public proxy images.
+  // Allow access to local image assets and remote placeholder images.
   images: {
     localPatterns: [
       {
@@ -17,9 +17,6 @@ const nextConfig: NextConfig = {
       {
         pathname: '/images/**',
       },
-      {
-        pathname: '/api/drive-public/**',
-      },
     ],
     remotePatterns: [
       {
@@ -27,18 +24,6 @@ const nextConfig: NextConfig = {
         hostname: 'picsum.photos',
         port: '',
         pathname: '/**', // This allows any path under the hostname
-      },
-      {
-        protocol: 'https',
-        hostname: 'drive.google.com',
-        port: '',
-        pathname: '/**',
-      },
-      {
-        protocol: 'https',
-        hostname: '*.googleusercontent.com',
-        port: '',
-        pathname: '/**',
       },
     ],
   },

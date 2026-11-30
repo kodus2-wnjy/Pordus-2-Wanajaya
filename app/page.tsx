@@ -15,7 +15,7 @@ import SponsorSection from '@/components/SponsorSection';
 import Footer from '@/components/Footer';
 import AdminLoginModal from '@/components/AdminLoginModal';
 import MobileBottomNav from '@/components/MobileBottomNav';
-import DriveSyncProvider from '@/components/DriveSyncProvider';
+import AdminDataProvider from '@/components/AdminDataProvider';
 import { useAdminAuth } from '@/lib/adminAuth';
 
 function HomePageContent() {
@@ -176,8 +176,8 @@ function HomePageContent() {
 
 export default function HomePage() {
   return (
-    <DriveSyncProvider>
+    <AdminDataProvider>
       <HomePageContent />
-    </DriveSyncProvider>
+    </AdminDataProvider>
   );
 }
