@@ -183,8 +183,8 @@ export default function AdminDataProvider({
   const fetchMatchesDataset = useCallback(
     async (force = false) => {
       const now = Date.now();
-      if (!force && now - lastMatchesFetchAtRef.current < 15000) return;
-      if (!force && now - lastMatchesMutationAtRef.current < 8000) return;
+      if (!force && now - lastMatchesFetchAtRef.current < 60000) return;
+      if (!force && now - lastMatchesMutationAtRef.current < 10000) return;
       lastMatchesFetchAtRef.current = now;
 
       try {
@@ -204,7 +204,7 @@ export default function AdminDataProvider({
   const fetchGalleryDataset = useCallback(
     async (force = false) => {
       const now = Date.now();
-      if (!force && now - lastGalleryFetchAtRef.current < 90000) return;
+      if (!force && now - lastGalleryFetchAtRef.current < 300000) return;
       if (!force && now - lastGalleryMutationAtRef.current < 10000) return;
       lastGalleryFetchAtRef.current = now;
 
@@ -250,7 +250,7 @@ export default function AdminDataProvider({
       if (document.visibilityState === 'visible') {
         void fetchMatchesDataset(false);
       }
-    }, 60000);
+    }, 180000);
 
     return () => {
       cancelled = true;

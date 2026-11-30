@@ -138,8 +138,10 @@ export function useCommentsSync() {
     };
     window.addEventListener(COMMENTS_UPDATED_EVENT, handleUpdated);
     const intervalId = window.setInterval(() => {
-      void loadComments(false);
-    }, 20000);
+      if (document.visibilityState === 'visible') {
+        void loadComments(false);
+      }
+    }, 120000);
 
     return () => {
       cancelled = true;

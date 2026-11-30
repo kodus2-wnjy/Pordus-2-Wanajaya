@@ -3,9 +3,11 @@ import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
 import {
+  FirestoreQuotaError,
   firestoreDeleteDocument,
   firestoreQueryCollection,
   firestoreUpsertDocument,
+  isFirestoreReadQuotaBackedOff,
 } from '@/lib/firestoreRest';
 
 export interface StoredComment {
@@ -23,7 +25,7 @@ interface CommentsStoreData {
 }
 
 const COMMENTS_FILE_PATH = path.join(os.tmpdir(), 'pordus2-comments.json');
-const FIRESTORE_CACHE_TTL_MS = 30_000;
+const FIRESTORE_CACHE_TTL_MS = 5 * 60 * 1000;
 
 let memoryStore: CommentsStoreData | null = null;
 let lastFirestoreSyncAt = 0;
@@ -91,10 +93,17 @@ async function readStore(forceRefresh = false): Promise<CommentsStoreData> {
   const now = Date.now();
   if (
     memoryStore &&
-    !forceRefresh &&
-    now - lastFirestoreSyncAt < FIRESTORE_CACHE_TTL_MS
+    ((!forceRefresh && now - lastFirestoreSyncAt < FIRESTORE_CACHE_TTL_MS) ||
+      isFirestoreReadQuotaBackedOff())
   ) {
     return memoryStore;
+  }
+
+  if (isFirestoreReadQuotaBackedOff()) {
+    const local = await readLocalStore();
+    memoryStore = local;
+    lastFirestoreSyncAt = now;
+    return local;
   }
 
   try {
@@ -113,10 +122,16 @@ async function readStore(forceRefresh = false): Promise<CommentsStoreData> {
     void writeLocalStore(nextStore);
     return nextStore;
   } catch (err) {
-    console.error('Firestore read fallback triggered for comments:', err);
-    if (memoryStore) return memoryStore;
+    if (!(err instanceof FirestoreQuotaError)) {
+      console.warn('Firestore read fallback triggered for comments:', err);
+    }
+    if (memoryStore) {
+      lastFirestoreSyncAt = now;
+      return memoryStore;
+    }
     const local = await readLocalStore();
     memoryStore = local;
+    lastFirestoreSyncAt = now;
     return local;
   }
 }

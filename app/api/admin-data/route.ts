@@ -6,10 +6,14 @@ import type { MatchItem } from '@/data/pordusData';
 import type { MatchResultPayload } from '@/components/MatchResultForm';
 import seedDataJson from '@/data/admin-data-seed.json';
 import {
+  FirestoreAlreadyExistsError,
+  FirestoreNotFoundError,
+  FirestorePermissionError,
+  FirestoreQuotaError,
   firestoreDeleteDocument,
-  firestoreGetDocument,
   firestoreQueryCollection,
   firestoreUpsertDocument,
+  isFirestoreReadQuotaBackedOff,
 } from '@/lib/firestoreRest';
 
 export interface MatchesAdminDataset {
@@ -22,7 +26,7 @@ export interface MatchesAdminDataset {
 
 const TMP_ADMIN_DATA_PATH = path.join(os.tmpdir(), 'pordus2-matches-data.json');
 const REPO_SEED_PATH = path.join(process.cwd(), 'data', 'admin-data-seed.json');
-const FIRESTORE_CACHE_TTL_MS = 45_000;
+const FIRESTORE_CACHE_TTL_MS = 10 * 60 * 1000;
 
 let memoryDataset: MatchesAdminDataset | null = null;
 let lastFirestoreSyncAt = 0;
@@ -291,10 +295,17 @@ async function getDataset(forceRefresh = false): Promise<MatchesAdminDataset> {
   const now = Date.now();
   if (
     memoryDataset &&
-    !forceRefresh &&
-    now - lastFirestoreSyncAt < FIRESTORE_CACHE_TTL_MS
+    ((!forceRefresh && now - lastFirestoreSyncAt < FIRESTORE_CACHE_TTL_MS) ||
+      isFirestoreReadQuotaBackedOff())
   ) {
     return memoryDataset;
+  }
+
+  if (isFirestoreReadQuotaBackedOff()) {
+    const fallback = await readLocalFallbackDataset();
+    memoryDataset = fallback;
+    lastFirestoreSyncAt = now;
+    return fallback;
   }
 
   try {
@@ -304,18 +315,25 @@ async function getDataset(forceRefresh = false): Promise<MatchesAdminDataset> {
     void writeLocalFallbackDataset(fresh);
     return fresh;
   } catch (err) {
-    console.error('Firestore read fallback triggered for admin-data:', err);
-    if (memoryDataset) return memoryDataset;
+    if (!(err instanceof FirestoreQuotaError)) {
+      console.warn('Firestore read fallback triggered for admin-data:', err);
+    }
+    if (memoryDataset) {
+      lastFirestoreSyncAt = now;
+      return memoryDataset;
+    }
     const fallback = await readLocalFallbackDataset();
     memoryDataset = fallback;
+    lastFirestoreSyncAt = now;
     return fallback;
   }
 }
 
-async function persistMatchToFirestore(match: MatchItem): Promise<void> {
-  const existing = await firestoreGetDocument('custom_matches', match.id);
-  const payload: Record<string, unknown> = {
-    id: match.id,
+async function persistMatchToFirestore(
+  match: MatchItem,
+  preferCreate = false
+): Promise<void> {
+  const updatePayload: Record<string, unknown> = {
     sport: match.sport,
     category: match.category,
     round: match.round,
@@ -334,17 +352,54 @@ async function persistMatchToFirestore(match: MatchItem): Promise<void> {
     ...(match.futsalGoalScorers ? { futsalGoalScorers: match.futsalGoalScorers } : {}),
   };
 
-  if (existing) {
-    if (typeof existing.isCustom === 'boolean') {
-      payload.isCustom = existing.isCustom;
+  const updateMaskPaths = [...Object.keys(updatePayload), 'updatedAt'];
+  const createPayload = {
+    id: match.id,
+    ...updatePayload,
+    isCustom: Boolean(match.isCustom),
+  };
+
+  if (preferCreate) {
+    try {
+      await firestoreUpsertDocument('custom_matches', match.id, createPayload, {
+        timestampFields: ['updatedAt'],
+        mustNotExist: true,
+      });
+      return;
+    } catch (err) {
+      if (
+        !(err instanceof FirestoreAlreadyExistsError) &&
+        !(err instanceof FirestorePermissionError)
+      ) {
+        throw err;
+      }
+      await firestoreUpsertDocument('custom_matches', match.id, updatePayload, {
+        timestampFields: ['updatedAt'],
+        updateMaskPaths,
+        mustExist: true,
+      });
+      return;
     }
-  } else {
-    payload.isCustom = Boolean(match.isCustom);
   }
 
-  await firestoreUpsertDocument('custom_matches', match.id, payload, {
-    timestampFields: ['updatedAt'],
-  });
+  try {
+    await firestoreUpsertDocument('custom_matches', match.id, updatePayload, {
+      timestampFields: ['updatedAt'],
+      updateMaskPaths,
+      mustExist: true,
+    });
+  } catch (err) {
+    if (
+      !(err instanceof FirestoreNotFoundError) &&
+      !(err instanceof FirestorePermissionError)
+    ) {
+      throw err;
+    }
+    await firestoreUpsertDocument('custom_matches', match.id, createPayload, {
+      timestampFields: ['updatedAt'],
+      mustNotExist: true,
+    });
+  }
 }
 
 async function persistResultToFirestore(
@@ -425,7 +480,7 @@ export async function POST(req: NextRequest) {
             { status: 400 }
           );
         }
-        await persistMatchToFirestore(sanitized);
+        await persistMatchToFirestore(sanitized, true);
         const filtered = current.customMatches.filter((m) => m.id !== sanitized.id);
         next = {
           ...current,

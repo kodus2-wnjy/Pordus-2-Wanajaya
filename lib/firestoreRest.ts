@@ -17,6 +17,45 @@ const DATABASE_ID =
   'ai-studio-pordus2wanajayak-b759c112-c8d7-467f-9c2e-a5d34c1bb106';
 
 const BASE_DOC_URL = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/${DATABASE_ID}/documents`;
+const READ_QUOTA_COOLDOWN_MS = 15 * 60 * 1000; // 15 minutes cooldown after 429
+
+let readQuotaBlockedUntil = 0;
+
+export class FirestoreQuotaError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'FirestoreQuotaError';
+  }
+}
+
+export class FirestoreNotFoundError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'FirestoreNotFoundError';
+  }
+}
+
+export class FirestorePermissionError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'FirestorePermissionError';
+  }
+}
+
+export class FirestoreAlreadyExistsError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'FirestoreAlreadyExistsError';
+  }
+}
+
+export function isFirestoreReadQuotaBackedOff(): boolean {
+  return Date.now() < readQuotaBlockedUntil;
+}
+
+function markReadQuotaExceeded(): void {
+  readQuotaBlockedUntil = Date.now() + READ_QUOTA_COOLDOWN_MS;
+}
 
 export function toFirestoreValue(val: unknown): FirestoreValue {
   if (val === null || val === undefined) {
@@ -105,6 +144,12 @@ export async function firestoreQueryCollection(
   collectionId: string,
   limit = 500
 ): Promise<Array<{ id: string; data: Record<string, unknown> }>> {
+  if (isFirestoreReadQuotaBackedOff()) {
+    throw new FirestoreQuotaError(
+      `Firestore read quota dalam jeda pendinginan untuk ${collectionId}.`
+    );
+  }
+
   const res = await fetch(`${BASE_DOC_URL}:runQuery?key=${encodeURIComponent(API_KEY)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -116,6 +161,13 @@ export async function firestoreQueryCollection(
     }),
     cache: 'no-store',
   });
+
+  if (res.status === 429) {
+    markReadQuotaExceeded();
+    throw new FirestoreQuotaError(
+      `Firestore read quota exceeded saat membaca ${collectionId} (429).`
+    );
+  }
 
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
@@ -146,12 +198,24 @@ export async function firestoreGetDocument(
   collectionId: string,
   docId: string
 ): Promise<Record<string, unknown> | null> {
+  if (isFirestoreReadQuotaBackedOff()) {
+    throw new FirestoreQuotaError(
+      `Firestore read quota dalam jeda pendinginan untuk ${collectionId}/${docId}.`
+    );
+  }
+
   const res = await fetch(
     `${BASE_DOC_URL}/${encodeURIComponent(collectionId)}/${encodeURIComponent(docId)}?key=${encodeURIComponent(API_KEY)}`,
     { cache: 'no-store' }
   );
 
   if (res.status === 404) return null;
+  if (res.status === 429) {
+    markReadQuotaExceeded();
+    throw new FirestoreQuotaError(
+      `Firestore read quota exceeded saat membaca ${collectionId}/${docId} (429).`
+    );
+  }
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
     throw new Error(
@@ -170,6 +234,7 @@ export async function firestoreUpsertDocument(
   options?: {
     timestampFields?: string[];
     updateMaskPaths?: string[];
+    mustExist?: boolean;
     mustNotExist?: boolean;
   }
 ): Promise<void> {
@@ -186,7 +251,9 @@ export async function firestoreUpsertDocument(
     for (const p of options.updateMaskPaths) {
       params.append('updateMask.fieldPaths', p);
     }
-    params.set('currentDocument.exists', 'true');
+    if (options.mustExist !== false) {
+      params.set('currentDocument.exists', 'true');
+    }
   } else if (options?.mustNotExist) {
     params.set('currentDocument.exists', 'false');
   }
@@ -200,6 +267,37 @@ export async function firestoreUpsertDocument(
       cache: 'no-store',
     }
   );
+
+  if (res.status === 404) {
+    throw new FirestoreNotFoundError(
+      `Dokumen ${collectionId}/${docId} belum ada di Firestore.`
+    );
+  }
+
+  if (res.status === 403) {
+    const errText = await res.text().catch(() => '');
+    throw new FirestorePermissionError(
+      `Firestore permission denied pada ${collectionId}/${docId}: ${errText.slice(0, 200)}`
+    );
+  }
+
+  if (res.status === 409 || res.status === 400) {
+    const errText = await res.text().catch(() => '');
+    if (errText.includes('ALREADY_EXISTS') || errText.includes('FAILED_PRECONDITION')) {
+      throw new FirestoreAlreadyExistsError(
+        `Dokumen ${collectionId}/${docId} sudah ada di Firestore.`
+      );
+    }
+    throw new Error(
+      `Firestore write ${collectionId}/${docId} gagal (${res.status}): ${errText.slice(0, 240)}`
+    );
+  }
+
+  if (res.status === 429) {
+    throw new FirestoreQuotaError(
+      `Firestore write quota exceeded pada ${collectionId}/${docId} (429).`
+    );
+  }
 
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
@@ -222,6 +320,11 @@ export async function firestoreDeleteDocument(
   );
 
   if (res.status === 404) return;
+  if (res.status === 429) {
+    throw new FirestoreQuotaError(
+      `Firestore delete quota exceeded pada ${collectionId}/${docId} (429).`
+    );
+  }
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
     throw new Error(
