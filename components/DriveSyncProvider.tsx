@@ -8,12 +8,12 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import type { User } from 'firebase/auth';
 import { GalleryItem, MatchItem } from '@/data/pordusData';
 import type { MatchResultPayload } from '@/components/MatchResultForm';
 import type { CloudWriteResult } from '@/lib/tournamentSync';
 import {
   clearDriveAccessToken,
+  DriveAuthUser,
   getDriveAccessToken,
   googleSignInDrive,
   initGoogleDriveAuth,
@@ -143,7 +143,7 @@ export default function DriveSyncProvider({
   children: React.ReactNode;
 }) {
   const [dataset, setDataset] = useState<DriveAdminDataset>(() => createEmptyDataset());
-  const [driveUser, setDriveUser] = useState<User | null>(null);
+  const [driveUser, setDriveUser] = useState<DriveAuthUser | null>(null);
   const driveUserEmail = driveUser?.email || null;
   const [isDriveConnected, setIsDriveConnected] = useState(false);
   const [driveFolderId, setDriveFolderId] = useState<string | null>(null);
