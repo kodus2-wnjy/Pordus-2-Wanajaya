@@ -5,6 +5,7 @@ import path from 'path';
 import type { MatchItem } from '@/data/pordusData';
 import type { MatchResultPayload } from '@/components/MatchResultForm';
 import seedDataJson from '@/data/admin-data-seed.json';
+import { compareMatchesByDateTime } from '@/lib/matchDateTime';
 import {
   FirestoreAlreadyExistsError,
   FirestoreNotFoundError,
@@ -26,7 +27,7 @@ export interface MatchesAdminDataset {
 
 const TMP_ADMIN_DATA_PATH = path.join(os.tmpdir(), 'pordus2-matches-data.json');
 const REPO_SEED_PATH = path.join(process.cwd(), 'data', 'admin-data-seed.json');
-const FIRESTORE_CACHE_TTL_MS = 10 * 60 * 1000;
+const FIRESTORE_CACHE_TTL_MS = 45 * 1000;
 
 let memoryDataset: MatchesAdminDataset | null = null;
 let lastFirestoreSyncAt = 0;
@@ -236,21 +237,31 @@ function normalizeDataset(raw: unknown): MatchesAdminDataset {
 }
 
 async function readLocalFallbackDataset(): Promise<MatchesAdminDataset> {
+  const candidates: MatchesAdminDataset[] = [];
   for (const filePath of [TMP_ADMIN_DATA_PATH, REPO_SEED_PATH]) {
     try {
       const raw = await fs.readFile(filePath, 'utf-8');
-      return normalizeDataset(JSON.parse(raw));
+      candidates.push(normalizeDataset(JSON.parse(raw)));
     } catch {
       // Try next fallback
     }
   }
-  return normalizeDataset(seedDataJson);
+  if (candidates.length === 0) {
+    return normalizeDataset(seedDataJson);
+  }
+  candidates.sort((a, b) => {
+    const tsA = Date.parse(a.updatedAt || '') || 0;
+    const tsB = Date.parse(b.updatedAt || '') || 0;
+    return tsB - tsA;
+  });
+  return candidates[0];
 }
 
 async function writeLocalFallbackDataset(dataset: MatchesAdminDataset): Promise<void> {
   const serialized = JSON.stringify(dataset, null, 2);
   await Promise.allSettled([
     fs.writeFile(TMP_ADMIN_DATA_PATH, serialized, 'utf-8'),
+    fs.writeFile(REPO_SEED_PATH, `${serialized}\n`, 'utf-8'),
   ]);
 }
 
@@ -281,6 +292,10 @@ async function loadFromFirestore(): Promise<MatchesAdminDataset> {
       resultOverrides[cleanId] = sanitized;
     }
   }
+
+  customMatches.sort(
+    (a, b) => compareMatchesByDateTime(a, b) || a.id.localeCompare(b.id)
+  );
 
   return {
     version: 1,
@@ -514,9 +529,34 @@ export async function POST(req: NextRequest) {
 
         const nextResultOverrides = { ...current.resultOverrides };
         if (nextResultOverrides[sanitized.id]) {
+          const existingRes = nextResultOverrides[sanitized.id];
+          const validWinner =
+            existingRes.winner === sanitized.teamA.rw ||
+            existingRes.winner === sanitized.teamB.rw
+              ? existingRes.winner
+              : undefined;
+          let syncedBadminton = existingRes.badmintonDoubles;
+          if (
+            sanitized.sport === 'Bulu Tangkis' &&
+            Array.isArray(sanitized.badmintonDoubles) &&
+            Array.isArray(existingRes.badmintonDoubles)
+          ) {
+            syncedBadminton = existingRes.badmintonDoubles.map((partaiRes) => {
+              const schedPartai = sanitized.badmintonDoubles?.find(
+                (p) => p.partai === partaiRes.partai
+              );
+              return {
+                ...partaiRes,
+                pairA: schedPartai?.pairA ?? partaiRes.pairA ?? '',
+                pairB: schedPartai?.pairB ?? partaiRes.pairB ?? '',
+              };
+            });
+          }
           const syncedResult: MatchResultPayload = {
-            ...nextResultOverrides[sanitized.id],
+            ...existingRes,
             status: sanitized.status,
+            ...(validWinner ? { winner: validWinner } : { winner: undefined }),
+            ...(syncedBadminton ? { badmintonDoubles: syncedBadminton } : {}),
           };
           await persistResultToFirestore(sanitized.id, syncedResult);
           nextResultOverrides[sanitized.id] = syncedResult;

@@ -3,6 +3,7 @@ import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
 import type { GalleryItem } from '@/data/pordusData';
+import gallerySeedJson from '@/data/gallery-data-seed.json';
 import {
   FirestoreNotFoundError,
   FirestorePermissionError,
@@ -14,12 +15,14 @@ import {
 } from '@/lib/firestoreRest';
 
 export interface GalleryDataset {
+  updatedAt?: string;
   galleryCustomItems: GalleryItem[];
   galleryDefaultOverrides: Record<string, GalleryItem>;
 }
 
 const TMP_GALLERY_DATA_PATH = path.join(os.tmpdir(), 'pordus2-gallery-data.json');
-const FIRESTORE_CACHE_TTL_MS = 30 * 60 * 1000;
+const REPO_GALLERY_SEED_PATH = path.join(process.cwd(), 'data', 'gallery-data-seed.json');
+const FIRESTORE_CACHE_TTL_MS = 5 * 60 * 1000;
 
 let memoryGallery: GalleryDataset | null = null;
 let lastFirestoreSyncAt = 0;
@@ -65,42 +68,62 @@ function sanitizeGalleryItem(raw: unknown): (GalleryItem & { createdAt?: number 
   };
 }
 
-async function readLocalFallbackGallery(): Promise<GalleryDataset> {
-  try {
-    const raw = await fs.readFile(TMP_GALLERY_DATA_PATH, 'utf-8');
-    const parsed = JSON.parse(raw) as Partial<GalleryDataset>;
-    const galleryCustomItems = Array.isArray(parsed.galleryCustomItems)
-      ? parsed.galleryCustomItems
-          .map((item) => sanitizeGalleryItem(item))
-          .filter((item): item is GalleryItem => item !== null)
-      : [];
-    const galleryDefaultOverrides: Record<string, GalleryItem> = {};
-    if (
-      parsed.galleryDefaultOverrides &&
-      typeof parsed.galleryDefaultOverrides === 'object'
-    ) {
-      for (const [k, v] of Object.entries(parsed.galleryDefaultOverrides)) {
-        const sanitized = sanitizeGalleryItem(v);
-        if (sanitized) {
-          galleryDefaultOverrides[sanitizeId(k) || sanitized.id] = {
-            ...sanitized,
-            isCustom: false,
-          };
-        }
+function normalizeGalleryDataset(raw: unknown): GalleryDataset {
+  const parsed = raw && typeof raw === 'object' ? (raw as Partial<GalleryDataset>) : {};
+  const galleryCustomItems = Array.isArray(parsed.galleryCustomItems)
+    ? parsed.galleryCustomItems
+        .map((item) => sanitizeGalleryItem(item))
+        .filter((item): item is GalleryItem => item !== null)
+    : [];
+  const galleryDefaultOverrides: Record<string, GalleryItem> = {};
+  if (
+    parsed.galleryDefaultOverrides &&
+    typeof parsed.galleryDefaultOverrides === 'object'
+  ) {
+    for (const [k, v] of Object.entries(parsed.galleryDefaultOverrides)) {
+      const sanitized = sanitizeGalleryItem(v);
+      if (sanitized) {
+        galleryDefaultOverrides[sanitizeId(k) || sanitized.id] = {
+          ...sanitized,
+          isCustom: false,
+        };
       }
     }
-    return { galleryCustomItems, galleryDefaultOverrides };
-  } catch {
-    return { galleryCustomItems: [], galleryDefaultOverrides: {} };
   }
+  return {
+    updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
+    galleryCustomItems,
+    galleryDefaultOverrides,
+  };
+}
+
+async function readLocalFallbackGallery(): Promise<GalleryDataset> {
+  const candidates: GalleryDataset[] = [];
+  for (const filePath of [TMP_GALLERY_DATA_PATH, REPO_GALLERY_SEED_PATH]) {
+    try {
+      const raw = await fs.readFile(filePath, 'utf-8');
+      candidates.push(normalizeGalleryDataset(JSON.parse(raw)));
+    } catch {
+      // Try next fallback
+    }
+  }
+  if (candidates.length === 0) {
+    return normalizeGalleryDataset(gallerySeedJson);
+  }
+  candidates.sort((a, b) => {
+    const tsA = Date.parse(a.updatedAt || '') || 0;
+    const tsB = Date.parse(b.updatedAt || '') || 0;
+    return tsB - tsA;
+  });
+  return candidates[0];
 }
 
 async function writeLocalFallbackGallery(data: GalleryDataset): Promise<void> {
-  try {
-    await fs.writeFile(TMP_GALLERY_DATA_PATH, JSON.stringify(data), 'utf-8');
-  } catch {
-    // Ignore fallback disk errors
-  }
+  const serialized = JSON.stringify(data);
+  await Promise.allSettled([
+    fs.writeFile(TMP_GALLERY_DATA_PATH, serialized, 'utf-8'),
+    fs.writeFile(REPO_GALLERY_SEED_PATH, `${serialized}\n`, 'utf-8'),
+  ]);
 }
 
 async function loadGalleryFromFirestore(): Promise<GalleryDataset> {
@@ -129,6 +152,7 @@ async function loadGalleryFromFirestore(): Promise<GalleryDataset> {
   });
 
   return {
+    updatedAt: new Date().toISOString(),
     galleryCustomItems,
     galleryDefaultOverrides: defaultOverrides,
   };
@@ -269,6 +293,7 @@ export async function POST(req: NextRequest) {
         const newIds = new Set(cleanSaved.map((g) => g.id));
         const nextGallery: GalleryDataset = {
           ...current,
+          updatedAt: new Date().toISOString(),
           galleryCustomItems: [
             ...cleanSaved,
             ...current.galleryCustomItems.filter((g) => !newIds.has(g.id)),
@@ -278,7 +303,11 @@ export async function POST(req: NextRequest) {
         lastFirestoreSyncAt = Date.now();
         void writeLocalFallbackGallery(nextGallery);
 
-        return NextResponse.json({ ok: true, items: cleanSaved });
+        return NextResponse.json({
+          ok: true,
+          updatedAt: nextGallery.updatedAt,
+          items: cleanSaved,
+        });
       }
 
       case 'updateGalleryItem': {
@@ -355,6 +384,7 @@ export async function POST(req: NextRequest) {
           );
           nextGallery = {
             ...current,
+            updatedAt: new Date().toISOString(),
             galleryCustomItems: exists
               ? current.galleryCustomItems.map((g) =>
                   g.id === updatedItem.id ? updatedItem : g
@@ -364,6 +394,7 @@ export async function POST(req: NextRequest) {
         } else {
           nextGallery = {
             ...current,
+            updatedAt: new Date().toISOString(),
             galleryDefaultOverrides: {
               ...current.galleryDefaultOverrides,
               [updatedItem.id]: { ...updatedItem, isCustom: false },
@@ -374,7 +405,11 @@ export async function POST(req: NextRequest) {
         lastFirestoreSyncAt = Date.now();
         void writeLocalFallbackGallery(nextGallery);
 
-        return NextResponse.json({ ok: true, updatedItem });
+        return NextResponse.json({
+          ok: true,
+          updatedAt: nextGallery.updatedAt,
+          updatedItem,
+        });
       }
 
       case 'removeGalleryItem': {
@@ -389,6 +424,7 @@ export async function POST(req: NextRequest) {
         await firestoreDeleteDocument('gallery_items', cleanId);
         const nextGallery: GalleryDataset = {
           ...current,
+          updatedAt: new Date().toISOString(),
           galleryCustomItems: current.galleryCustomItems.filter(
             (g) => g.id !== cleanId
           ),
@@ -397,7 +433,11 @@ export async function POST(req: NextRequest) {
         lastFirestoreSyncAt = Date.now();
         void writeLocalFallbackGallery(nextGallery);
 
-        return NextResponse.json({ ok: true, removedId: cleanId });
+        return NextResponse.json({
+          ok: true,
+          updatedAt: nextGallery.updatedAt,
+          removedId: cleanId,
+        });
       }
 
       default:

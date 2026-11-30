@@ -25,7 +25,7 @@ interface CommentsStoreData {
 }
 
 const COMMENTS_FILE_PATH = path.join(os.tmpdir(), 'pordus2-comments.json');
-const FIRESTORE_CACHE_TTL_MS = 5 * 60 * 1000;
+const FIRESTORE_CACHE_TTL_MS = 30 * 1000;
 
 let memoryStore: CommentsStoreData | null = null;
 let lastFirestoreSyncAt = 0;
@@ -113,9 +113,10 @@ async function readStore(forceRefresh = false): Promise<CommentsStoreData> {
       .filter((c): c is StoredComment => c !== null)
       .sort((a, b) => b.createdAt - a.createdAt);
 
+    const fallbackStore = memoryStore ?? (await readLocalStore());
     const nextStore: CommentsStoreData = {
       comments,
-      deletedIds: memoryStore?.deletedIds ?? [],
+      deletedIds: fallbackStore.deletedIds,
     };
     memoryStore = nextStore;
     lastFirestoreSyncAt = now;

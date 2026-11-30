@@ -598,6 +598,9 @@ export default function HubSection({
   const [dateFilter, setDateFilter] = useState<string>('Semua');
   const [searchQuery, setSearchQuery] = useState('');
   const [currentDatePage, setCurrentDatePage] = useState<number>(1);
+  const [bracketSport, setBracketSport] = useState<
+    'Bola Voli Putra' | 'Bulu Tangkis Putra' | 'Bulu Tangkis Putri' | 'Tenis Meja'
+  >('Bola Voli Putra');
   const [selectedMatchForResult, setSelectedMatchForResult] = useState<string | undefined>(undefined);
   const [selectedMatchForEdit, setSelectedMatchForEdit] = useState<string | undefined>(undefined);
   const [successMessage, setSuccessMessage] = useState<string>('');
@@ -646,17 +649,55 @@ export default function HubSection({
             teamB: baseTeamB,
           };
         }
+        const mergedBadmintonDoubles =
+          match.sport === 'Bulu Tangkis'
+            ? (() => {
+                if (!override.badmintonDoubles) return match.badmintonDoubles;
+                if (!match.badmintonDoubles) return override.badmintonDoubles;
+                const maxLen = Math.max(
+                  match.badmintonDoubles.length,
+                  override.badmintonDoubles.length
+                );
+                return Array.from({ length: maxLen }, (_, idx) => {
+                  const sched = match.badmintonDoubles?.[idx];
+                  const ovr = override.badmintonDoubles?.[idx];
+                  if (!ovr) return sched!;
+                  if (!sched) return ovr;
+                  return {
+                    ...ovr,
+                    partai: sched.partai ?? ovr.partai,
+                    label: sched.label || ovr.label,
+                    pairA: sched.pairA || ovr.pairA,
+                    pairB: sched.pairB || ovr.pairB,
+                    scoreA: ovr.scoreA,
+                    scoreB: ovr.scoreB,
+                  };
+                });
+              })()
+            : undefined;
+        const validWinner =
+          override.winner === baseTeamA.rw ||
+          override.winner === baseTeamB.rw ||
+          override.winner === 'Seri'
+            ? override.winner
+            : undefined;
         return {
           ...match,
           date: normalizedDate,
           status: override.status,
-          winner: override.winner,
+          winner: validWinner,
           teamA: { ...baseTeamA, score: override.scoreA },
           teamB: { ...baseTeamB, score: override.scoreB },
-          sets: override.sets ?? match.sets,
-          badmintonDoubles: override.badmintonDoubles ?? match.badmintonDoubles,
-          tableTennisMatches: override.tableTennisMatches ?? match.tableTennisMatches,
-          futsalGoalScorers: override.futsalGoalScorers ?? match.futsalGoalScorers,
+          sets: match.sport === 'Bola Voli' ? override.sets ?? match.sets : undefined,
+          badmintonDoubles: mergedBadmintonDoubles,
+          tableTennisMatches:
+            match.sport === 'Tenis Meja'
+              ? override.tableTennisMatches ?? match.tableTennisMatches
+              : undefined,
+          futsalGoalScorers:
+            match.sport === 'Futsal Anak'
+              ? override.futsalGoalScorers ?? match.futsalGoalScorers
+              : undefined,
         };
       })
       .sort(compareMatchesByDateTime);
@@ -666,6 +707,20 @@ export default function HubSection({
     () => buildMedalStandings(allMatches),
     [allMatches]
   );
+
+  const focusMatchOnPage = (targetDate: string, nextMatchesList: MatchItem[]) => {
+    const normalizedTargetDate = formatDateDDMMYYYY(targetDate);
+    const nextDates = Array.from(
+      new Set(nextMatchesList.map((m) => formatDateDDMMYYYY(m.date)))
+    ).sort(compareIndonesianDates);
+    const targetPage = Math.max(1, nextDates.indexOf(normalizedTargetDate) + 1);
+    setSportFilter('Semua');
+    setCategoryFilter('Semua');
+    setRwFilter('Semua');
+    setDateFilter('Semua');
+    setSearchQuery('');
+    setCurrentDatePage(targetPage);
+  };
 
   const handleAddMatch = async (newMatch: MatchItem) => {
     if (!isAdmin) {
@@ -683,16 +738,7 @@ export default function HubSection({
       );
       return;
     }
-    const nextDates = Array.from(new Set([...allMatches, newMatch].map((m) => m.date))).sort(
-      compareIndonesianDates
-    );
-    const targetPage = Math.max(1, nextDates.indexOf(newMatch.date) + 1);
-    setSportFilter('Semua');
-    setCategoryFilter('Semua');
-    setRwFilter('Semua');
-    setDateFilter('Semua');
-    setSearchQuery('');
-    setCurrentDatePage(targetPage);
+    focusMatchOnPage(newMatch.date, [...allMatches, newMatch]);
     setActiveTab('jadwal');
     onAdminPanelChange('none');
     setSuccessMessage(
@@ -716,13 +762,8 @@ export default function HubSection({
       );
       return;
     }
-    const nextDates = Array.from(
-      new Set(
-        allMatches.map((m) => (m.id === updatedMatch.id ? updatedMatch.date : m.date))
-      )
-    ).sort(compareIndonesianDates);
-    const targetPage = Math.max(1, nextDates.indexOf(updatedMatch.date) + 1);
-    setCurrentDatePage(targetPage);
+    const nextList = allMatches.map((m) => (m.id === updatedMatch.id ? updatedMatch : m));
+    focusMatchOnPage(updatedMatch.date, nextList);
     onAdminPanelChange('none');
     setSelectedMatchForEdit(undefined);
     setSuccessMessage(
@@ -769,6 +810,7 @@ export default function HubSection({
       );
       return;
     }
+    focusMatchOnPage(targetMatch.date, allMatches);
     setActiveTab('hasil');
     onAdminPanelChange('none');
     setSelectedMatchForResult(undefined);
@@ -795,6 +837,7 @@ export default function HubSection({
       );
       return;
     }
+    focusMatchOnPage(targetMatch.date, allMatches);
     onAdminPanelChange('none');
     setSelectedMatchForResult(undefined);
     setSuccessMessage('Skor pertandingan dikembalikan ke kondisi awal.');
@@ -2000,149 +2043,368 @@ export default function HubSection({
             const futsalStandings = buildSportStandings(futsalAnakMatches);
             const futsalTopScorers = buildFutsalTopScorers(futsalAnakMatches);
 
+            const bracketOptions: (
+              | 'Bola Voli Putra'
+              | 'Bulu Tangkis Putra'
+              | 'Bulu Tangkis Putri'
+              | 'Tenis Meja'
+            )[] = ['Bola Voli Putra', 'Bulu Tangkis Putra', 'Bulu Tangkis Putri', 'Tenis Meja'];
+
+            const bracketMatches = allMatches.filter((m) => {
+              if (bracketSport === 'Bola Voli Putra') {
+                return m.sport === 'Bola Voli' && m.category === 'Putra';
+              }
+              if (bracketSport === 'Bulu Tangkis Putra') {
+                return m.sport === 'Bulu Tangkis' && m.category.toLowerCase().includes('putra');
+              }
+              if (bracketSport === 'Bulu Tangkis Putri') {
+                return m.sport === 'Bulu Tangkis' && m.category.toLowerCase().includes('putri');
+              }
+              return m.sport === 'Tenis Meja';
+            });
+
+            const phaseGroupMatches = bracketMatches.filter(
+              (m) => !KNOCKOUT_ONLY_ROUNDS.has(m.round)
+            );
+            const groupAMatches = phaseGroupMatches.filter((m) =>
+              m.round.toLowerCase().includes('group a')
+            );
+            const groupBMatches = phaseGroupMatches.filter((m) =>
+              m.round.toLowerCase().includes('group b')
+            );
+            const groupARows = groupAMatches.some((m) => m.status === 'Selesai')
+              ? buildSportStandings(groupAMatches)
+              : [];
+            const groupBRows = groupBMatches.some((m) => m.status === 'Selesai')
+              ? buildSportStandings(groupBMatches)
+              : [];
+            const isGroupAComplete =
+              groupAMatches.length > 0 && groupAMatches.every((m) => m.status === 'Selesai');
+            const isGroupBComplete =
+              groupBMatches.length > 0 && groupBMatches.every((m) => m.status === 'Selesai');
+
+            const semiFinalMatches = bracketMatches.filter((m) => m.round === 'Semi Final');
+            const thirdPlaceMatches = bracketMatches.filter(
+              (m) => m.round === 'Perebutan Juara 3'
+            );
+            const finalMatches = bracketMatches.filter((m) => m.round === 'Final');
+
+            const resolveMatchWinner = (m: MatchItem): string | undefined => {
+              if (m.status !== 'Selesai') return undefined;
+              const { scoreA, scoreB } = getMatchSetScores(m);
+              if (m.winner && m.winner !== 'Seri') return m.winner;
+              if (scoreA > scoreB) return m.teamA.rw;
+              if (scoreB > scoreA) return m.teamB.rw;
+              return undefined;
+            };
+
+            const renderTeamRow = (
+              team: MatchItem['teamA'],
+              scoreDisplay: string,
+              isWinner: boolean
+            ) => {
+              const logo = team.logo || RW_LOGOS[team.rw]?.logo;
+              const name = team.name || RW_LOGOS[team.rw]?.name;
+              return (
+                <div
+                  className={`flex items-center justify-between gap-2 text-xs ${
+                    isWinner ? 'font-bold text-emerald-300' : 'font-semibold text-white'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    {logo ? (
+                      <div className="w-6 h-6 rounded bg-white p-0.5 overflow-hidden shrink-0">
+                        <RwLogoImage
+                          src={logo}
+                          alt={team.rw}
+                          size={24}
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+                    ) : (
+                      <div className="w-6 h-6 rounded bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
+                        <Shield className="w-3.5 h-3.5 text-slate-400" />
+                      </div>
+                    )}
+                    <span className="truncate">
+                      {team.rw}
+                      {name ? (
+                        <span className="text-slate-400 font-normal"> ({name})</span>
+                      ) : null}
+                    </span>
+                  </div>
+                  <span
+                    className={`tabular-nums shrink-0 ${
+                      isWinner ? 'text-emerald-300 font-extrabold' : 'text-slate-300'
+                    }`}
+                  >
+                    {scoreDisplay}
+                  </span>
+                </div>
+              );
+            };
+
+            const renderDynamicMatchCard = (m: MatchItem, accentBorder = 'border-white/10') => {
+              const { scoreA, scoreB } = getMatchSetScores(m);
+              const showScore = m.status === 'Selesai' || m.status === 'Sedang Berlangsung';
+              const winnerRw = resolveMatchWinner(m);
+              return (
+                <div
+                  key={m.id}
+                  className={`p-3.5 rounded-2xl bg-white/[0.04] border ${accentBorder} space-y-2`}
+                >
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-bold text-amber-300 uppercase truncate">
+                      {m.round} · {m.date} · {m.time} WIB
+                    </span>
+                    <span
+                      className={`shrink-0 font-semibold ${
+                        m.status === 'Selesai'
+                          ? 'text-emerald-300'
+                          : m.status === 'Sedang Berlangsung'
+                            ? 'text-amber-300'
+                            : 'text-slate-400'
+                      }`}
+                    >
+                      {m.status === 'Selesai'
+                        ? 'Selesai'
+                        : m.status === 'Sedang Berlangsung'
+                          ? 'Live'
+                          : 'Terjadwal'}
+                    </span>
+                  </div>
+                  {renderTeamRow(
+                    m.teamA,
+                    showScore ? String(scoreA) : '-',
+                    winnerRw === m.teamA.rw
+                  )}
+                  {renderTeamRow(
+                    m.teamB,
+                    showScore ? String(scoreB) : '-',
+                    winnerRw === m.teamB.rw
+                  )}
+                </div>
+              );
+            };
+
+            const semiWinner1 = semiFinalMatches[0]
+              ? resolveMatchWinner(semiFinalMatches[0])
+              : undefined;
+            const semiWinner2 = semiFinalMatches[1]
+              ? resolveMatchWinner(semiFinalMatches[1])
+              : undefined;
+
+            const formatProjectedSlot = (
+              row: SportStandingRow | undefined,
+              fallback: string,
+              isComplete: boolean
+            ) => {
+              if (!row) return fallback;
+              return isComplete
+                ? `${row.rw} (${fallback})`
+                : `${row.rw} · Sementara (${fallback})`;
+            };
+
             return (
               <div className="space-y-10">
                 <div className="space-y-6">
-                  <div>
-                    <h4 className="text-lg font-bold text-white">
-                      Bagan Fase Grup & Menuju Final
-                    </h4>
-                    <p className="text-xs text-slate-400 mt-1">
-                      Berlaku untuk Bola Voli Putra, Bulu Tangkis, dan Tenis Meja Beregu Putra di SOR RW 017.
-                    </p>
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div>
+                      <h4 className="text-lg font-bold text-white">
+                        Bagan Fase Grup & Menuju Final
+                      </h4>
+                      <p className="text-xs text-slate-400 mt-1">
+                        Otomatis mengikuti jadwal dan hasil terbaru Bola Voli Putra, Bulu Tangkis, dan Tenis Meja di SOR RW 017.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 overflow-x-auto pb-1.5 sm:pb-0 flex-nowrap sm:flex-wrap">
+                      {bracketOptions.map((opt) => (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => setBracketSport(opt)}
+                          className={`min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                            bracketSport === opt
+                              ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 shadow-sm'
+                              : 'bg-white/5 text-slate-300 hover:bg-white/10 border border-white/5'
+                          }`}
+                        >
+                          {opt}
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
                   {/* Bracket Visualization */}
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6 relative items-center">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6 relative items-start">
                     {/* Fase Grup */}
-                    <div className="space-y-4">
-                      <div className="text-xs font-bold text-cyan-400 uppercase tracking-wider mb-2">
-                        Fase Grup (15/11/2026 &amp; 21/11/2026)
+                    <div className="space-y-3">
+                      <div className="text-xs font-bold text-cyan-400 uppercase tracking-wider">
+                        Fase Grup / Penyisihan ({phaseGroupMatches.length} Laga)
                       </div>
-                      
-                      <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-2.5">
-                        <div className="text-[11px] font-bold text-amber-300 uppercase">Bola Voli Putra · Group A · 15.30 WIB</div>
-                        <div className="flex items-center justify-between text-xs font-semibold text-white">
-                          <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 rounded bg-white p-0.5 overflow-hidden shrink-0">
-                              <RwLogoImage src={RW_LOGOS['RW 013'].logo} alt="RW 013" size={24} className="w-full h-full object-contain" />
-                            </div>
-                            <span>RW 013 (Vila Mutiara Jaya)</span>
-                          </div>
-                          <span className="text-slate-400">-</span>
+                      {phaseGroupMatches.length > 0 ? (
+                        <div className="space-y-3 max-h-[540px] overflow-y-auto pr-1">
+                          {phaseGroupMatches.map((m) => renderDynamicMatchCard(m))}
                         </div>
-                        <div className="flex items-center justify-between text-xs font-semibold text-white">
-                          <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 rounded bg-white p-0.5 overflow-hidden shrink-0">
-                              <RwLogoImage src={RW_LOGOS['RW 016'].logo} alt="RW 016" size={24} className="w-full h-full object-contain" />
-                            </div>
-                            <span>RW 016 (Pesona Gading Cibitung)</span>
-                          </div>
-                          <span className="text-slate-400">-</span>
+                      ) : (
+                        <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/10 text-xs text-slate-400">
+                          Belum ada jadwal fase grup untuk {bracketSport}.
                         </div>
-                      </div>
-
-                      <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-2.5">
-                        <div className="text-[11px] font-bold text-amber-300 uppercase">Bola Voli Putra · Group B · 16.30 WIB</div>
-                        <div className="flex items-center justify-between text-xs font-semibold text-white">
-                          <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 rounded bg-white p-0.5 overflow-hidden shrink-0">
-                              <RwLogoImage src={RW_LOGOS['RW 015'].logo} alt="RW 015" size={24} className="w-full h-full object-contain" />
-                            </div>
-                            <span>RW 015 (Pesona Gading Cibitung)</span>
-                          </div>
-                          <span className="text-slate-400">-</span>
-                        </div>
-                        <div className="flex items-center justify-between text-xs font-semibold text-white">
-                          <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 rounded bg-white p-0.5 overflow-hidden shrink-0">
-                              <RwLogoImage src={RW_LOGOS['RW 017'].logo} alt="RW 017" size={24} className="w-full h-full object-contain" />
-                            </div>
-                            <span>RW 017 (Pesona Gading Cibitung)</span>
-                          </div>
-                          <span className="text-slate-400">-</span>
-                        </div>
-                      </div>
-
-                      <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-2.5">
-                        <div className="text-[11px] font-bold text-cyan-300 uppercase">Bulu Tangkis · 21/11/2026 · 20.00–21.00 WIB</div>
-                        <div className="flex items-center justify-between text-xs font-semibold text-white">
-                          <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 rounded bg-white p-0.5 overflow-hidden shrink-0">
-                              <RwLogoImage src={RW_LOGOS['RW 022'].logo} alt="RW 022" size={24} className="w-full h-full object-contain" />
-                            </div>
-                            <span>RW 016 vs RW 022 (Putri A)</span>
-                          </div>
-                          <span className="text-slate-400">-</span>
-                        </div>
-                        <div className="flex items-center justify-between text-xs font-semibold text-white">
-                          <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 rounded bg-white p-0.5 overflow-hidden shrink-0">
-                              <RwLogoImage src={RW_LOGOS['RW 025'].logo} alt="RW 025" size={24} className="w-full h-full object-contain" />
-                            </div>
-                            <span>RW 016 vs RW 025 (Putra B)</span>
-                          </div>
-                          <span className="text-slate-400">-</span>
-                        </div>
-                      </div>
+                      )}
                     </div>
 
                     {/* Semifinals */}
-                    <div className="space-y-4">
-                      <div className="text-xs font-bold text-teal-400 uppercase tracking-wider mb-2">
+                    <div className="space-y-3">
+                      <div className="text-xs font-bold text-teal-400 uppercase tracking-wider">
                         Semi Final
                       </div>
-                      
-                      <div className="p-4 rounded-2xl bg-white/[0.06] border border-cyan-500/20 space-y-2.5">
-                        <div className="flex justify-between text-xs font-bold text-slate-200">
-                          <span>Juara Group A</span>
-                          <span className="text-cyan-400">TBD</span>
+                      {semiFinalMatches.length > 0 ? (
+                        <div className="space-y-3">
+                          {semiFinalMatches.map((m) =>
+                            renderDynamicMatchCard(m, 'border-cyan-500/25 bg-white/[0.06]')
+                          )}
                         </div>
-                        <div className="flex justify-between text-xs text-slate-400">
-                          <span>Runner-up Group B</span>
-                          <span>TBD</span>
-                        </div>
-                      </div>
+                      ) : (
+                        <div className="space-y-3">
+                          <div className="p-4 rounded-2xl bg-white/[0.06] border border-cyan-500/20 space-y-2.5">
+                            <div className="text-[11px] font-bold text-cyan-300 uppercase">
+                              Semi Final 1 · Proyeksi Klasemen
+                            </div>
+                            <div className="flex justify-between gap-2 text-xs font-bold text-slate-200">
+                              <span className="truncate">
+                                {formatProjectedSlot(
+                                  groupARows[0],
+                                  'Juara Group A',
+                                  isGroupAComplete
+                                )}
+                              </span>
+                              <span className="text-cyan-400 shrink-0">-</span>
+                            </div>
+                            <div className="flex justify-between gap-2 text-xs text-slate-300">
+                              <span className="truncate">
+                                {formatProjectedSlot(
+                                  groupBRows[1],
+                                  'Runner-up Group B',
+                                  isGroupBComplete
+                                )}
+                              </span>
+                              <span className="text-slate-400 shrink-0">-</span>
+                            </div>
+                          </div>
 
-                      <div className="p-4 rounded-2xl bg-white/[0.06] border border-cyan-500/20 space-y-2.5">
-                        <div className="flex justify-between text-xs font-bold text-slate-200">
-                          <span>Juara Group B</span>
-                          <span className="text-cyan-400">TBD</span>
+                          <div className="p-4 rounded-2xl bg-white/[0.06] border border-cyan-500/20 space-y-2.5">
+                            <div className="text-[11px] font-bold text-cyan-300 uppercase">
+                              Semi Final 2 · Proyeksi Klasemen
+                            </div>
+                            <div className="flex justify-between gap-2 text-xs font-bold text-slate-200">
+                              <span className="truncate">
+                                {formatProjectedSlot(
+                                  groupBRows[0],
+                                  'Juara Group B',
+                                  isGroupBComplete
+                                )}
+                              </span>
+                              <span className="text-cyan-400 shrink-0">-</span>
+                            </div>
+                            <div className="flex justify-between gap-2 text-xs text-slate-300">
+                              <span className="truncate">
+                                {formatProjectedSlot(
+                                  groupARows[1],
+                                  'Runner-up Group A',
+                                  isGroupAComplete
+                                )}
+                              </span>
+                              <span className="text-slate-400 shrink-0">-</span>
+                            </div>
+                          </div>
                         </div>
-                        <div className="flex justify-between text-xs text-slate-400">
-                          <span>Runner-up Group A</span>
-                          <span>TBD</span>
-                        </div>
-                      </div>
+                      )}
                     </div>
 
-                    {/* Grand Final */}
-                    <div className="space-y-4">
-                      <div className="text-xs font-bold text-amber-400 uppercase tracking-wider mb-2">
+                    {/* Grand Final & Juara 3 */}
+                    <div className="space-y-3">
+                      <div className="text-xs font-bold text-amber-400 uppercase tracking-wider">
                         Partai Final
                       </div>
-                      
-                      <div className="p-5 rounded-2xl bg-gradient-to-b from-amber-500/10 to-transparent border border-amber-400/30 space-y-4 shadow-xl">
-                        <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
-                          <Trophy className="w-4 h-4 text-amber-400" />
-                          <span>Perebutan Juara 1 & Piala Bergilir</span>
+                      {finalMatches.length > 0 ? (
+                        <div className="space-y-3">
+                          {finalMatches.map((m) => {
+                            const winnerRw = resolveMatchWinner(m);
+                            const { scoreA, scoreB } = getMatchSetScores(m);
+                            const showScore =
+                              m.status === 'Selesai' || m.status === 'Sedang Berlangsung';
+                            return (
+                              <div
+                                key={m.id}
+                                className="p-5 rounded-2xl bg-gradient-to-b from-amber-500/10 to-transparent border border-amber-400/30 space-y-3.5 shadow-xl"
+                              >
+                                <div className="flex items-center justify-between gap-2 text-xs font-bold text-amber-300">
+                                  <div className="flex items-center gap-2">
+                                    <Trophy className="w-4 h-4 text-amber-400 shrink-0" />
+                                    <span>Perebutan Juara 1 &amp; Piala Bergilir</span>
+                                  </div>
+                                  <span className="text-[11px] font-semibold">
+                                    {m.date} · {m.time}
+                                  </span>
+                                </div>
+                                <div className="space-y-2">
+                                  {renderTeamRow(
+                                    m.teamA,
+                                    showScore ? String(scoreA) : '-',
+                                    winnerRw === m.teamA.rw
+                                  )}
+                                  {renderTeamRow(
+                                    m.teamB,
+                                    showScore ? String(scoreB) : '-',
+                                    winnerRw === m.teamB.rw
+                                  )}
+                                </div>
+                                <div className="pt-2.5 border-t border-white/10 text-[11px] text-slate-300 flex items-center justify-between gap-2">
+                                  <span>Venue: {m.venue}</span>
+                                  {winnerRw && (
+                                    <span className="text-amber-300 font-bold">
+                                      Juara 1: {winnerRw}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
                         </div>
-
-                        <div className="space-y-2">
-                          <div className="flex justify-between text-sm font-bold text-slate-200">
-                            <span>Pemenang Semi Final 1</span>
-                            <span className="tabular-nums text-amber-300">-</span>
+                      ) : (
+                        <div className="p-5 rounded-2xl bg-gradient-to-b from-amber-500/10 to-transparent border border-amber-400/30 space-y-4 shadow-xl">
+                          <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
+                            <Trophy className="w-4 h-4 text-amber-400" />
+                            <span>Perebutan Juara 1 &amp; Piala Bergilir</span>
                           </div>
-                          <div className="flex justify-between text-sm font-semibold text-slate-300">
-                            <span>Pemenang Semi Final 2</span>
-                            <span className="tabular-nums text-amber-300">-</span>
+
+                          <div className="space-y-2">
+                            <div className="flex justify-between text-sm font-bold text-slate-200">
+                              <span>{semiWinner1 ?? 'Pemenang Semi Final 1'}</span>
+                              <span className="tabular-nums text-amber-300">-</span>
+                            </div>
+                            <div className="flex justify-between text-sm font-semibold text-slate-300">
+                              <span>{semiWinner2 ?? 'Pemenang Semi Final 2'}</span>
+                              <span className="tabular-nums text-amber-300">-</span>
+                            </div>
+                          </div>
+
+                          <div className="pt-3 border-t border-white/10 text-[11px] text-slate-400">
+                            Venue: SOR RW 017 · Dusun II Wanajaya Cibitung
                           </div>
                         </div>
+                      )}
 
-                        <div className="pt-3 border-t border-white/10 text-[11px] text-slate-400">
-                          Venue: SOR RW 017 · Dusun II Wanajaya Cibitung
+                      {thirdPlaceMatches.length > 0 && (
+                        <div className="space-y-2 pt-1">
+                          <div className="text-[11px] font-bold text-amber-500 uppercase tracking-wider">
+                            Perebutan Juara 3
+                          </div>
+                          {thirdPlaceMatches.map((m) =>
+                            renderDynamicMatchCard(m, 'border-amber-500/25 bg-white/[0.04]')
+                          )}
                         </div>
-                      </div>
+                      )}
                     </div>
                   </div>
                 </div>

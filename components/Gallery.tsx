@@ -368,6 +368,13 @@ export default function Gallery({
       setErrorMessage(result.errorMessage || 'Gagal memperbarui keterangan foto.');
       return false;
     }
+    const normalizedPatchDate = formatDateDDMMYYYY(patch.date);
+    if (filter !== 'Semua' && filter !== 'Foto Baru' && patch.category !== filter) {
+      setFilter('Semua');
+    }
+    if (dateFilter !== 'Semua' && normalizedPatchDate !== dateFilter) {
+      setDateFilter('Semua');
+    }
     setSuccessMessage(
       `Keterangan foto "${patch.title}" berhasil diperbarui.`
     );

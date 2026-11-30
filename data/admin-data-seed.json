@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-30T09:14:15.397Z",
+  "updatedAt": "2026-11-30T10:11:30.446Z",
   "customMatches": [
     {
       "id": "custom-1794830356377",
@@ -2773,7 +2773,5 @@
         }
       ]
     }
-  },
-  "galleryCustomItems": [],
-  "galleryDefaultOverrides": {}
+  }
 }

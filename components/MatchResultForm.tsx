@@ -230,7 +230,7 @@ export default function MatchResultForm({
     );
     setSets(updatedSets);
 
-    // Automatically tally set wins into total match score when sets have non-zero scores
+    // Automatically tally set wins into total match score
     let winsA = 0;
     let winsB = 0;
     updatedSets.forEach((s) => {
@@ -239,10 +239,8 @@ export default function MatchResultForm({
       if (a > b) winsA += 1;
       else if (b > a) winsB += 1;
     });
-    if (winsA > 0 || winsB > 0) {
-      setScoreA(String(winsA));
-      setScoreB(String(winsB));
-    }
+    setScoreA(String(winsA));
+    setScoreB(String(winsB));
   };
 
   const handleSetScoreFocus = (setNumber: number, side: 'scoreA' | 'scoreB') => {
@@ -403,6 +401,9 @@ export default function MatchResultForm({
     setFutsalGoalScorers(nextScorers);
     if (nextScorers.length > 0) {
       syncFutsalTotalsFromScorers(nextScorers);
+    } else {
+      setScoreA('0');
+      setScoreB('0');
     }
   };
 

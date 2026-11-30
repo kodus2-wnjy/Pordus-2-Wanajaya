@@ -21,6 +21,7 @@ export interface MatchesAdminDataset {
 }
 
 export interface GalleryAdminDataset {
+  updatedAt?: string;
   galleryCustomItems: GalleryItem[];
   galleryDefaultOverrides: Record<string, GalleryItem>;
 }
@@ -41,6 +42,7 @@ function createEmptyMatchesDataset(): MatchesAdminDataset {
 
 function createEmptyGalleryDataset(): GalleryAdminDataset {
   return {
+    updatedAt: '',
     galleryCustomItems: [],
     galleryDefaultOverrides: {},
   };
@@ -68,6 +70,7 @@ function normalizeMatchesDataset(raw: unknown): MatchesAdminDataset {
 function normalizeGalleryDataset(raw: unknown): GalleryAdminDataset {
   const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   return {
+    updatedAt: typeof obj.updatedAt === 'string' ? obj.updatedAt : '',
     galleryCustomItems: Array.isArray(obj.galleryCustomItems)
       ? (obj.galleryCustomItems as GalleryItem[])
       : [],
@@ -192,7 +195,11 @@ export default function AdminDataProvider({
         if (!res.ok) return;
         const json = (await res.json()) as { dataset?: MatchesAdminDataset };
         if (json?.dataset) {
-          applyMatchesDataset(json.dataset);
+          const incomingTs = Date.parse(json.dataset.updatedAt || '') || 0;
+          const currentTs = Date.parse(matchesRef.current.updatedAt || '') || 0;
+          if (!currentTs || !incomingTs || incomingTs >= currentTs) {
+            applyMatchesDataset(json.dataset);
+          }
         }
       } catch {
         // Keep current cached dataset if offline
@@ -213,7 +220,11 @@ export default function AdminDataProvider({
         if (!res.ok) return;
         const json = (await res.json()) as GalleryAdminDataset;
         if (json && (Array.isArray(json.galleryCustomItems) || json.galleryDefaultOverrides)) {
-          applyGalleryDataset(json);
+          const incomingTs = Date.parse(json.updatedAt || '') || 0;
+          const currentTs = Date.parse(galleryRef.current.updatedAt || '') || 0;
+          if (!currentTs || !incomingTs || incomingTs >= currentTs) {
+            applyGalleryDataset(json);
+          }
         }
       } catch {
         // Keep current gallery dataset if offline
@@ -330,15 +341,18 @@ export default function AdminDataProvider({
         }
 
         const json = (await res.json().catch(() => ({}))) as {
+          updatedAt?: string;
           items?: GalleryItem[];
           updatedItem?: GalleryItem;
           removedId?: string;
         };
+        const nextUpdatedAt = json.updatedAt || new Date().toISOString();
 
         if (Array.isArray(json.items)) {
           const savedIds = new Set(json.items.map((g) => g.id));
           applyGalleryDataset({
             ...prevSnapshot,
+            updatedAt: nextUpdatedAt,
             galleryCustomItems: [
               ...json.items,
               ...prevSnapshot.galleryCustomItems.filter((g) => !savedIds.has(g.id)),
@@ -352,6 +366,7 @@ export default function AdminDataProvider({
             );
             applyGalleryDataset({
               ...prevSnapshot,
+              updatedAt: nextUpdatedAt,
               galleryCustomItems: exists
                 ? prevSnapshot.galleryCustomItems.map((g) =>
                     g.id === updated.id ? updated : g
@@ -361,6 +376,7 @@ export default function AdminDataProvider({
           } else {
             applyGalleryDataset({
               ...prevSnapshot,
+              updatedAt: nextUpdatedAt,
               galleryDefaultOverrides: {
                 ...prevSnapshot.galleryDefaultOverrides,
                 [updated.id]: { ...updated, isCustom: false },
@@ -370,6 +386,7 @@ export default function AdminDataProvider({
         } else if (json.removedId) {
           applyGalleryDataset({
             ...prevSnapshot,
+            updatedAt: nextUpdatedAt,
             galleryCustomItems: prevSnapshot.galleryCustomItems.filter(
               (g) => g.id !== json.removedId
             ),
@@ -428,9 +445,34 @@ export default function AdminDataProvider({
 
           const nextResultOverrides = { ...prev.resultOverrides };
           if (nextResultOverrides[cleanId]) {
+            const existingRes = nextResultOverrides[cleanId];
+            const validWinner =
+              existingRes.winner === normalized.teamA.rw ||
+              existingRes.winner === normalized.teamB.rw
+                ? existingRes.winner
+                : undefined;
+            let syncedBadminton = existingRes.badmintonDoubles;
+            if (
+              normalized.sport === 'Bulu Tangkis' &&
+              Array.isArray(normalized.badmintonDoubles) &&
+              Array.isArray(existingRes.badmintonDoubles)
+            ) {
+              syncedBadminton = existingRes.badmintonDoubles.map((partaiRes) => {
+                const schedPartai = normalized.badmintonDoubles?.find(
+                  (p) => p.partai === partaiRes.partai
+                );
+                return {
+                  ...partaiRes,
+                  pairA: schedPartai?.pairA ?? partaiRes.pairA ?? '',
+                  pairB: schedPartai?.pairB ?? partaiRes.pairB ?? '',
+                };
+              });
+            }
             nextResultOverrides[cleanId] = {
-              ...nextResultOverrides[cleanId],
+              ...existingRes,
               status: normalized.status,
+              winner: validWinner,
+              ...(syncedBadminton ? { badmintonDoubles: syncedBadminton } : {}),
             };
           }
 
