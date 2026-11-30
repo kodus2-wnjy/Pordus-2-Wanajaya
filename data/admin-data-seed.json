@@ -1,83 +1,70 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-30T05:28:40.006Z",
+  "updatedAt": "2026-11-30T08:20:31.391Z",
   "customMatches": [
     {
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794824845,
-        "nanoseconds": 634000000
-      },
-      "time": "07.30 WIB",
-      "venue": "SOR RW 017",
-      "round": "Sistem Bertemu",
       "id": "custom-1794824845119",
+      "sport": "Futsal Anak",
       "category": "Anak-Anak (U-12)",
+      "round": "Sistem Bertemu",
+      "teamA": {
+        "rw": "RW 017",
+        "name": "Pesona Gading Cibitung",
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0003_60fa63df.png"
+      },
       "teamB": {
         "rw": "RW 022",
         "name": "Kirana Cibitung",
         "logo": "/images/logos/rw-022.svg"
       },
-      "teamA": {
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0003_60fa63df.png",
-        "name": "Pesona Gading Cibitung",
-        "rw": "RW 017"
-      },
-      "status": "Segera",
-      "isCustom": true,
-      "futsalGoalScorers": [],
       "date": "Minggu, 22 November 2026",
-      "sport": "Futsal Anak"
+      "time": "07.30 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
+      "futsalGoalScorers": [],
+      "isCustom": true
     },
     {
+      "id": "custom-1794824878674",
+      "sport": "Futsal Anak",
+      "category": "Anak-Anak (U-12)",
+      "round": "Sistem Bertemu",
       "teamA": {
-        "logo": "/images/logos/rw-021.svg",
+        "rw": "RW 021",
         "name": "Griya Wanajaya Asri",
-        "rw": "RW 021"
+        "logo": "/images/logos/rw-021.svg"
       },
       "teamB": {
         "rw": "RW 025",
         "name": "Graha Persada",
         "logo": "/images/logos/rw-025.svg"
       },
-      "id": "custom-1794824878674",
-      "status": "Segera",
-      "time": "08.30 WIB",
-      "sport": "Futsal Anak",
-      "isCustom": true,
-      "futsalGoalScorers": [],
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794824879,
-        "nanoseconds": 5000000
-      },
-      "category": "Anak-Anak (U-12)",
-      "venue": "SOR RW 017",
       "date": "Minggu, 22 November 2026",
-      "round": "Sistem Bertemu"
+      "time": "08.30 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
+      "futsalGoalScorers": [],
+      "isCustom": true
     },
     {
+      "id": "custom-1794825022429",
       "sport": "Bola Voli",
-      "date": "Minggu, 22 November 2026",
+      "category": "Putra",
+      "round": "Group B",
+      "teamA": {
+        "rw": "RW 021",
+        "name": "Griya Wanajaya Asri",
+        "logo": "/images/logos/rw-021.svg"
+      },
       "teamB": {
         "rw": "RW 022",
         "name": "Kirana Cibitung",
         "logo": "/images/logos/rw-022.svg"
       },
-      "teamA": {
-        "logo": "/images/logos/rw-021.svg",
-        "name": "Griya Wanajaya Asri",
-        "rw": "RW 021"
-      },
-      "id": "custom-1794825022429",
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1795317141,
-        "nanoseconds": 800000000
-      },
-      "category": "Putra",
-      "isCustom": true,
+      "date": "Minggu, 22 November 2026",
       "time": "15.30 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "sets": [
         {
           "set": 1,
@@ -95,33 +82,27 @@
           "scoreB": 0
         }
       ],
-      "venue": "SOR RW 017",
-      "status": "Segera",
-      "round": "Group B"
+      "isCustom": true
     },
     {
+      "id": "custom-1794825111692",
+      "sport": "Tenis Meja",
       "category": "Beregu Putra",
+      "round": "Group A",
       "teamA": {
-        "logo": "/assets/aistudio/RW_013_583b7ba0.png",
+        "rw": "RW 013",
         "name": "Vila Mutiara Jaya",
-        "rw": "RW 013"
+        "logo": "/assets/aistudio/RW_013_583b7ba0.png"
       },
       "teamB": {
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0003_60fa63df.png",
+        "rw": "RW 017",
         "name": "Pesona Gading Cibitung",
-        "rw": "RW 017"
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0003_60fa63df.png"
       },
-      "sport": "Tenis Meja",
+      "date": "Minggu, 22 November 2026",
       "time": "20.00 WIB",
-      "id": "custom-1794825111692",
-      "round": "Group A",
-      "status": "Segera",
       "venue": "SOR RW 017",
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794825112,
-        "nanoseconds": 25000000
-      },
+      "status": "Segera",
       "tableTennisMatches": [
         {
           "scoreA": 0,
@@ -164,33 +145,27 @@
           "scoreA": 0
         }
       ],
-      "date": "Minggu, 22 November 2026",
       "isCustom": true
     },
     {
-      "date": "Minggu, 22 November 2026",
+      "id": "custom-1794825139728",
+      "sport": "Tenis Meja",
       "category": "Beregu Putra",
       "round": "Group A",
-      "venue": "SOR RW 017",
-      "time": "20.00 WIB",
-      "sport": "Tenis Meja",
-      "status": "Segera",
-      "id": "custom-1794825139728",
+      "teamA": {
+        "rw": "RW 022",
+        "name": "Kirana Cibitung",
+        "logo": "/images/logos/rw-022.svg"
+      },
       "teamB": {
         "rw": "RW 025",
         "name": "Graha Persada",
         "logo": "/images/logos/rw-025.svg"
       },
-      "teamA": {
-        "logo": "/images/logos/rw-022.svg",
-        "name": "Kirana Cibitung",
-        "rw": "RW 022"
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794825140,
-        "nanoseconds": 64000000
-      },
+      "date": "Minggu, 22 November 2026",
+      "time": "20.00 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "tableTennisMatches": [
         {
           "playerA": "",
@@ -236,9 +211,10 @@
       "isCustom": true
     },
     {
-      "sport": "Bola Voli",
       "id": "custom-1794825812521",
-      "status": "Segera",
+      "sport": "Bola Voli",
+      "category": "Putri",
+      "round": "Sistem Bertemu",
       "teamA": {
         "rw": "RW 025",
         "name": "Graha Persada",
@@ -250,8 +226,9 @@
         "logo": "/assets/aistudio/RW_013_583b7ba0.png"
       },
       "date": "Sabtu, 28 November 2026",
-      "isCustom": true,
-      "category": "Putri",
+      "time": "15.30 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "sets": [
         {
           "set": 1,
@@ -269,41 +246,13 @@
           "scoreA": 0
         }
       ],
-      "venue": "SOR RW 017",
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794825813,
-        "nanoseconds": 48000000
-      },
-      "round": "Sistem Bertemu",
-      "time": "15.30 WIB"
+      "isCustom": true
     },
     {
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794825840,
-        "nanoseconds": 763000000
-      },
-      "time": "16.30 WIB",
+      "id": "custom-1794825840433",
       "sport": "Bola Voli",
-      "sets": [
-        {
-          "scoreB": 0,
-          "set": 1,
-          "scoreA": 0
-        },
-        {
-          "scoreB": 0,
-          "set": 2,
-          "scoreA": 0
-        },
-        {
-          "scoreA": 0,
-          "set": 3,
-          "scoreB": 0
-        }
-      ],
-      "isCustom": true,
+      "category": "Putri",
+      "round": "Sistem Bertemu",
       "teamA": {
         "rw": "RW 015",
         "name": "Pesona Gading Cibitung",
@@ -311,20 +260,51 @@
       },
       "teamB": {
         "rw": "RW 017",
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0003_60fa63df.png",
-        "name": "Pesona Gading Cibitung"
+        "name": "Pesona Gading Cibitung",
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0003_60fa63df.png"
       },
-      "status": "Segera",
       "date": "Sabtu, 28 November 2026",
-      "category": "Putri",
-      "id": "custom-1794825840433",
-      "round": "Sistem Bertemu",
-      "venue": "SOR RW 017"
+      "time": "16.30 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
+      "sets": [
+        {
+          "scoreB": 0,
+          "set": 1,
+          "scoreA": 0
+        },
+        {
+          "scoreB": 0,
+          "set": 2,
+          "scoreA": 0
+        },
+        {
+          "scoreA": 0,
+          "set": 3,
+          "scoreB": 0
+        }
+      ],
+      "isCustom": true
     },
     {
-      "venue": "SOR RW 017",
-      "round": "Group B",
+      "id": "custom-1794825906806",
+      "sport": "Bulu Tangkis",
       "category": "Putri",
+      "round": "Group B",
+      "teamA": {
+        "rw": "RW 015",
+        "name": "Pesona Gading Cibitung",
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0001_c16704bb.png"
+      },
+      "teamB": {
+        "rw": "RW 025",
+        "name": "Graha Persada",
+        "logo": "/images/logos/rw-025.svg"
+      },
+      "date": "Sabtu, 28 November 2026",
+      "time": "20.00 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "badmintonDoubles": [
         {
           "label": "Ganda 1",
@@ -351,37 +331,27 @@
           "pairA": ""
         }
       ],
-      "date": "Sabtu, 28 November 2026",
-      "id": "custom-1794825906806",
-      "status": "Segera",
-      "teamB": {
-        "rw": "RW 025",
-        "logo": "/images/logos/rw-025.svg",
-        "name": "Graha Persada"
-      },
-      "teamA": {
-        "name": "Pesona Gading Cibitung",
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0001_c16704bb.png",
-        "rw": "RW 015"
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794825907,
-        "nanoseconds": 343000000
-      },
-      "isCustom": true,
-      "sport": "Bulu Tangkis",
-      "time": "20.00 WIB"
+      "isCustom": true
     },
     {
-      "time": "20.00 WIB",
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794825953,
-        "nanoseconds": 530000000
-      },
-      "sport": "Bulu Tangkis",
       "id": "custom-1794825953199",
+      "sport": "Bulu Tangkis",
+      "category": "Putra",
+      "round": "Group A",
+      "teamA": {
+        "rw": "RW 013",
+        "name": "Vila Mutiara Jaya",
+        "logo": "/assets/aistudio/RW_013_583b7ba0.png"
+      },
+      "teamB": {
+        "rw": "RW 017",
+        "name": "Pesona Gading Cibitung",
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0003_60fa63df.png"
+      },
+      "date": "Sabtu, 28 November 2026",
+      "time": "20.00 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "badmintonDoubles": [
         {
           "pairA": "",
@@ -408,27 +378,27 @@
           "pairB": ""
         }
       ],
-      "teamB": {
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0003_60fa63df.png",
-        "name": "Pesona Gading Cibitung",
-        "rw": "RW 017"
-      },
-      "teamA": {
-        "name": "Vila Mutiara Jaya",
-        "logo": "/assets/aistudio/RW_013_583b7ba0.png",
-        "rw": "RW 013"
-      },
-      "isCustom": true,
-      "date": "Sabtu, 28 November 2026",
-      "category": "Putra",
-      "status": "Segera",
-      "round": "Group A",
-      "venue": "SOR RW 017"
+      "isCustom": true
     },
     {
-      "venue": "SOR RW 017",
-      "round": "Group B",
+      "id": "custom-1794825986248",
+      "sport": "Bulu Tangkis",
       "category": "Putra",
+      "round": "Group B",
+      "teamA": {
+        "rw": "RW 015",
+        "name": "Pesona Gading Cibitung",
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0001_c16704bb.png"
+      },
+      "teamB": {
+        "rw": "RW 016",
+        "name": "Pesona Gading Cibitung",
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0002_a75017a9.png"
+      },
+      "date": "Sabtu, 28 November 2026",
+      "time": "20.00 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "badmintonDoubles": [
         {
           "partai": 1,
@@ -455,35 +425,13 @@
           "label": "Ganda 3"
         }
       ],
-      "date": "Sabtu, 28 November 2026",
-      "id": "custom-1794825986248",
-      "status": "Segera",
-      "teamA": {
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0001_c16704bb.png",
-        "name": "Pesona Gading Cibitung",
-        "rw": "RW 015"
-      },
-      "teamB": {
-        "rw": "RW 016",
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0002_a75017a9.png",
-        "name": "Pesona Gading Cibitung"
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794825986,
-        "nanoseconds": 575000000
-      },
-      "isCustom": true,
-      "sport": "Bulu Tangkis",
-      "time": "20.00 WIB"
+      "isCustom": true
     },
     {
-      "venue": "SOR RW 017",
-      "round": "Sistem Bertemu",
-      "isCustom": true,
       "id": "custom-1794829725458",
-      "date": "Minggu, 29 November 2026",
-      "status": "Segera",
+      "sport": "Futsal Anak",
+      "category": "Anak-Anak (U-12)",
+      "round": "Sistem Bertemu",
       "teamA": {
         "rw": "RW 013",
         "name": "Vila Mutiara Jaya",
@@ -494,27 +442,18 @@
         "name": "Graha Persada",
         "logo": "/images/logos/rw-025.svg"
       },
+      "date": "Minggu, 29 November 2026",
+      "time": "07.30 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "futsalGoalScorers": [],
-      "category": "Anak-Anak (U-12)",
-      "sport": "Futsal Anak",
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794829726,
-        "nanoseconds": 9000000
-      },
-      "time": "07.30 WIB"
+      "isCustom": true
     },
     {
       "id": "custom-1794829759870",
-      "date": "Minggu, 29 November 2026",
       "sport": "Futsal Anak",
-      "status": "Segera",
       "category": "Anak-Anak (U-12)",
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794829760,
-        "nanoseconds": 258000000
-      },
+      "round": "Sistem Bertemu",
       "teamA": {
         "rw": "RW 017",
         "name": "Pesona Gading Cibitung",
@@ -522,40 +461,35 @@
       },
       "teamB": {
         "rw": "RW 021",
-        "logo": "/images/logos/rw-021.svg",
-        "name": "Griya Wanajaya Asri"
+        "name": "Griya Wanajaya Asri",
+        "logo": "/images/logos/rw-021.svg"
       },
-      "futsalGoalScorers": [],
+      "date": "Minggu, 29 November 2026",
       "time": "08.30 WIB",
-      "isCustom": true,
-      "round": "Sistem Bertemu",
-      "venue": "SOR RW 017"
+      "venue": "SOR RW 017",
+      "status": "Segera",
+      "futsalGoalScorers": [],
+      "isCustom": true
     },
     {
-      "date": "Minggu, 29 November 2026",
-      "teamB": {
-        "logo": "/images/logos/rw-021.svg",
-        "name": "Griya Wanajaya Asri",
-        "rw": "RW 021"
-      },
+      "id": "custom-1794829820459",
+      "sport": "Bola Voli",
+      "category": "Putra",
+      "round": "Group B",
       "teamA": {
         "rw": "RW 015",
         "name": "Pesona Gading Cibitung",
         "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0001_c16704bb.png"
       },
-      "sport": "Bola Voli",
-      "isCustom": true,
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794829821,
-        "nanoseconds": 95000000
+      "teamB": {
+        "rw": "RW 021",
+        "name": "Griya Wanajaya Asri",
+        "logo": "/images/logos/rw-021.svg"
       },
-      "category": "Putra",
+      "date": "Minggu, 29 November 2026",
       "time": "15.30 WIB",
-      "status": "Segera",
-      "id": "custom-1794829820459",
-      "round": "Group B",
       "venue": "SOR RW 017",
+      "status": "Segera",
       "sets": [
         {
           "set": 1,
@@ -572,17 +506,28 @@
           "scoreA": 0,
           "scoreB": 0
         }
-      ]
+      ],
+      "isCustom": true
     },
     {
+      "id": "custom-1794829904341",
       "sport": "Tenis Meja",
-      "time": "20.00 WIB",
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794829904,
-        "nanoseconds": 749000000
+      "category": "Beregu Putra",
+      "round": "Group A",
+      "teamA": {
+        "rw": "RW 013",
+        "name": "Vila Mutiara Jaya",
+        "logo": "/assets/aistudio/RW_013_583b7ba0.png"
       },
-      "isCustom": true,
+      "teamB": {
+        "rw": "RW 022",
+        "name": "Kirana Cibitung",
+        "logo": "/images/logos/rw-022.svg"
+      },
+      "date": "Minggu, 29 November 2026",
+      "time": "20.00 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "tableTennisMatches": [
         {
           "scoreA": 0,
@@ -625,36 +570,27 @@
           "partai": 5
         }
       ],
-      "teamA": {
-        "name": "Vila Mutiara Jaya",
-        "logo": "/assets/aistudio/RW_013_583b7ba0.png",
-        "rw": "RW 013"
-      },
-      "teamB": {
-        "logo": "/images/logos/rw-022.svg",
-        "rw": "RW 022",
-        "name": "Kirana Cibitung"
-      },
-      "category": "Beregu Putra",
-      "round": "Group A",
-      "date": "Minggu, 29 November 2026",
-      "venue": "SOR RW 017",
-      "status": "Segera",
-      "id": "custom-1794829904341"
+      "isCustom": true
     },
     {
-      "status": "Segera",
-      "teamB": {
-        "name": "Graha Persada",
-        "logo": "/images/logos/rw-025.svg",
-        "rw": "RW 025"
-      },
+      "id": "custom-1794829930492",
+      "sport": "Tenis Meja",
+      "category": "Beregu Putra",
+      "round": "Group A",
       "teamA": {
         "rw": "RW 017",
         "name": "Pesona Gading Cibitung",
         "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0003_60fa63df.png"
       },
-      "isCustom": true,
+      "teamB": {
+        "rw": "RW 025",
+        "name": "Graha Persada",
+        "logo": "/images/logos/rw-025.svg"
+      },
+      "date": "Minggu, 29 November 2026",
+      "time": "20.00 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "tableTennisMatches": [
         {
           "scoreB": 0,
@@ -697,20 +633,27 @@
           "label": "Ganda 3"
         }
       ],
-      "sport": "Tenis Meja",
-      "time": "20.00 WIB",
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794829930,
-        "nanoseconds": 873000000
-      },
-      "venue": "SOR RW 017",
-      "id": "custom-1794829930492",
-      "round": "Group A",
-      "category": "Beregu Putra",
-      "date": "Minggu, 29 November 2026"
+      "isCustom": true
     },
     {
+      "id": "custom-1794829968568",
+      "sport": "Tenis Meja",
+      "category": "Beregu Putra",
+      "round": "Group B",
+      "teamA": {
+        "rw": "RW 015",
+        "name": "Pesona Gading Cibitung",
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0001_c16704bb.png"
+      },
+      "teamB": {
+        "rw": "RW 021",
+        "name": "Griya Wanajaya Asri",
+        "logo": "/images/logos/rw-021.svg"
+      },
+      "date": "Minggu, 29 November 2026",
+      "time": "20.00 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "tableTennisMatches": [
         {
           "partai": 1,
@@ -753,32 +696,27 @@
           "scoreA": 0
         }
       ],
-      "date": "Minggu, 29 November 2026",
-      "isCustom": true,
-      "id": "custom-1794829968568",
-      "sport": "Tenis Meja",
-      "status": "Segera",
-      "teamB": {
-        "rw": "RW 021",
-        "name": "Griya Wanajaya Asri",
-        "logo": "/images/logos/rw-021.svg"
-      },
-      "teamA": {
-        "name": "Pesona Gading Cibitung",
-        "rw": "RW 015",
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0001_c16704bb.png"
-      },
-      "time": "20.00 WIB",
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794829969,
-        "nanoseconds": 31000000
-      },
-      "round": "Group B",
-      "venue": "SOR RW 017",
-      "category": "Beregu Putra"
+      "isCustom": true
     },
     {
+      "id": "custom-1794829999647",
+      "sport": "Tenis Meja",
+      "category": "Beregu Putra",
+      "round": "Group B",
+      "teamA": {
+        "rw": "RW 016",
+        "name": "Pesona Gading Cibitung",
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0002_a75017a9.png"
+      },
+      "teamB": {
+        "rw": "RW 030",
+        "name": "Golden Cibitung",
+        "logo": "/images/logos/rw-030.svg"
+      },
+      "date": "Minggu, 29 November 2026",
+      "time": "20.00 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "tableTennisMatches": [
         {
           "scoreB": 0,
@@ -821,51 +759,27 @@
           "scoreA": 0
         }
       ],
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794830000,
-        "nanoseconds": 32000000
-      },
-      "isCustom": true,
-      "teamB": {
-        "name": "Golden Cibitung",
-        "logo": "/images/logos/rw-030.svg",
-        "rw": "RW 030"
-      },
-      "teamA": {
-        "rw": "RW 016",
-        "name": "Pesona Gading Cibitung",
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0002_a75017a9.png"
-      },
-      "status": "Segera",
-      "sport": "Tenis Meja",
-      "date": "Minggu, 29 November 2026",
-      "venue": "SOR RW 017",
-      "round": "Group B",
-      "category": "Beregu Putra",
-      "id": "custom-1794829999647",
-      "time": "20.00 WIB"
+      "isCustom": true
     },
     {
+      "id": "custom-1794830045729",
       "sport": "Bola Voli",
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794830046,
-        "nanoseconds": 114000000
-      },
       "category": "Putri",
-      "date": "Sabtu, 5 Desember 2026",
+      "round": "Sistem Bertemu",
       "teamA": {
         "rw": "RW 013",
-        "logo": "/assets/aistudio/RW_013_583b7ba0.png",
-        "name": "Vila Mutiara Jaya"
+        "name": "Vila Mutiara Jaya",
+        "logo": "/assets/aistudio/RW_013_583b7ba0.png"
       },
       "teamB": {
+        "rw": "RW 017",
         "name": "Pesona Gading Cibitung",
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0003_60fa63df.png",
-        "rw": "RW 017"
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0003_60fa63df.png"
       },
-      "id": "custom-1794830045729",
+      "date": "Sabtu, 5 Desember 2026",
+      "time": "15.30 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "sets": [
         {
           "set": 1,
@@ -883,34 +797,27 @@
           "scoreA": 0
         }
       ],
-      "status": "Segera",
-      "round": "Sistem Bertemu",
-      "time": "15.30 WIB",
-      "venue": "SOR RW 017",
       "isCustom": true
     },
     {
-      "venue": "SOR RW 017",
-      "round": "Sistem Bertemu",
       "id": "custom-1794830086077",
-      "isCustom": true,
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794830086,
-        "nanoseconds": 462000000
-      },
-      "date": "Sabtu, 5 Desember 2026",
+      "sport": "Bola Voli",
       "category": "Putri",
+      "round": "Sistem Bertemu",
       "teamA": {
         "rw": "RW 022",
-        "logo": "/images/logos/rw-022.svg",
-        "name": "Kirana Cibitung"
+        "name": "Kirana Cibitung",
+        "logo": "/images/logos/rw-022.svg"
       },
       "teamB": {
+        "rw": "RW 025",
         "name": "Graha Persada",
-        "logo": "/images/logos/rw-025.svg",
-        "rw": "RW 025"
+        "logo": "/images/logos/rw-025.svg"
       },
+      "date": "Sabtu, 5 Desember 2026",
+      "time": "16.30 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "sets": [
         {
           "set": 1,
@@ -928,17 +835,27 @@
           "set": 3
         }
       ],
-      "status": "Segera",
-      "sport": "Bola Voli",
-      "time": "16.30 WIB"
+      "isCustom": true
     },
     {
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794830141,
-        "nanoseconds": 33000000
+      "id": "custom-1794830140646",
+      "sport": "Bulu Tangkis",
+      "category": "Putri",
+      "round": "Group B",
+      "teamA": {
+        "rw": "RW 017",
+        "name": "Pesona Gading Cibitung",
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0003_60fa63df.png"
       },
+      "teamB": {
+        "rw": "RW 025",
+        "name": "Graha Persada",
+        "logo": "/images/logos/rw-025.svg"
+      },
+      "date": "Sabtu, 5 Desember 2026",
       "time": "20.00 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "badmintonDoubles": [
         {
           "label": "Ganda 1",
@@ -965,47 +882,27 @@
           "label": "Ganda 3"
         }
       ],
-      "sport": "Bulu Tangkis",
-      "isCustom": true,
-      "teamA": {
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0003_60fa63df.png",
-        "name": "Pesona Gading Cibitung",
-        "rw": "RW 017"
-      },
-      "teamB": {
-        "rw": "RW 025",
-        "name": "Graha Persada",
-        "logo": "/images/logos/rw-025.svg"
-      },
-      "status": "Segera",
-      "date": "Sabtu, 5 Desember 2026",
-      "category": "Putri",
-      "id": "custom-1794830140646",
-      "round": "Group B",
-      "venue": "SOR RW 017"
+      "isCustom": true
     },
     {
+      "id": "custom-1794830180456",
+      "sport": "Bulu Tangkis",
+      "category": "Putri",
+      "round": "Group A",
       "teamA": {
         "rw": "RW 016",
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0002_a75017a9.png",
-        "name": "Pesona Gading Cibitung"
+        "name": "Pesona Gading Cibitung",
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0002_a75017a9.png"
       },
       "teamB": {
         "rw": "RW 030",
         "name": "Golden Cibitung",
         "logo": "/images/logos/rw-030.svg"
       },
-      "category": "Putri",
-      "id": "custom-1794830180456",
-      "sport": "Bulu Tangkis",
+      "date": "Sabtu, 5 Desember 2026",
       "time": "20.00 WIB",
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794830180,
-        "nanoseconds": 849000000
-      },
       "venue": "SOR RW 017",
-      "round": "Group A",
+      "status": "Segera",
       "badmintonDoubles": [
         {
           "partai": 1,
@@ -1032,35 +929,27 @@
           "label": "Ganda 3"
         }
       ],
-      "isCustom": true,
-      "status": "Segera",
-      "date": "Sabtu, 5 Desember 2026"
+      "isCustom": true
     },
     {
       "id": "custom-1794830224553",
-      "category": "Putra",
-      "venue": "SOR RW 017",
-      "round": "Group B",
-      "date": "Sabtu, 5 Desember 2026",
       "sport": "Bulu Tangkis",
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794830224,
-        "nanoseconds": 944000000
+      "category": "Putra",
+      "round": "Group B",
+      "teamA": {
+        "rw": "RW 015",
+        "name": "Pesona Gading Cibitung",
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0001_c16704bb.png"
       },
-      "isCustom": true,
-      "status": "Segera",
       "teamB": {
         "rw": "RW 025",
         "name": "Graha Persada",
         "logo": "/images/logos/rw-025.svg"
       },
-      "teamA": {
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0001_c16704bb.png",
-        "name": "Pesona Gading Cibitung",
-        "rw": "RW 015"
-      },
+      "date": "Sabtu, 5 Desember 2026",
       "time": "20.00 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "badmintonDoubles": [
         {
           "label": "Ganda 1",
@@ -1086,78 +975,72 @@
           "scoreB": 0,
           "label": "Ganda 3"
         }
-      ]
+      ],
+      "isCustom": true
     },
     {
-      "futsalGoalScorers": [],
-      "isCustom": true,
-      "time": "07.30 WIB",
+      "id": "custom-1794830284701",
       "sport": "Futsal Anak",
+      "category": "Anak-Anak (U-12)",
+      "round": "Sistem Bertemu",
+      "teamA": {
+        "rw": "RW 025",
+        "name": "Graha Persada",
+        "logo": "/images/logos/rw-025.svg"
+      },
       "teamB": {
         "rw": "RW 017",
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0003_60fa63df.png",
-        "name": "Pesona Gading Cibitung"
-      },
-      "teamA": {
-        "logo": "/images/logos/rw-025.svg",
-        "rw": "RW 025",
-        "name": "Graha Persada"
-      },
-      "status": "Segera",
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794830285,
-        "nanoseconds": 88000000
+        "name": "Pesona Gading Cibitung",
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0003_60fa63df.png"
       },
       "date": "Minggu, 6 Desember 2026",
-      "category": "Anak-Anak (U-12)",
+      "time": "07.30 WIB",
       "venue": "SOR RW 017",
-      "id": "custom-1794830284701",
-      "round": "Sistem Bertemu"
+      "status": "Segera",
+      "futsalGoalScorers": [],
+      "isCustom": true
     },
     {
       "id": "custom-1794830320939",
-      "venue": "SOR RW 017",
-      "time": "08.30 WIB",
+      "sport": "Futsal Anak",
+      "category": "Anak-Anak (U-12)",
       "round": "Sistem Bertemu",
-      "isCustom": true,
       "teamA": {
-        "logo": "/assets/aistudio/RW_013_583b7ba0.png",
+        "rw": "RW 013",
         "name": "Vila Mutiara Jaya",
-        "rw": "RW 013"
+        "logo": "/assets/aistudio/RW_013_583b7ba0.png"
       },
       "teamB": {
         "rw": "RW 022",
         "name": "Kirana Cibitung",
         "logo": "/images/logos/rw-022.svg"
       },
-      "category": "Anak-Anak (U-12)",
       "date": "Minggu, 6 Desember 2026",
-      "futsalGoalScorers": [],
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794830321,
-        "nanoseconds": 324000000
-      },
+      "time": "08.30 WIB",
+      "venue": "SOR RW 017",
       "status": "Segera",
-      "sport": "Futsal Anak"
+      "futsalGoalScorers": [],
+      "isCustom": true
     },
     {
-      "teamB": {
-        "name": "Golden Cibitung",
-        "logo": "/images/logos/rw-030.svg",
-        "rw": "RW 030"
-      },
-      "teamA": {
-        "rw": "RW 016",
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0002_a75017a9.png",
-        "name": "Pesona Gading Cibitung"
-      },
-      "date": "Minggu, 6 Desember 2026",
+      "id": "custom-1794830356377",
       "sport": "Bola Voli",
       "category": "Putra",
-      "status": "Segera",
       "round": "Group A",
+      "teamA": {
+        "rw": "RW 016",
+        "name": "Pesona Gading Cibitung",
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0002_a75017a9.png"
+      },
+      "teamB": {
+        "rw": "RW 030",
+        "name": "Golden Cibitung",
+        "logo": "/images/logos/rw-030.svg"
+      },
+      "date": "Minggu, 6 Desember 2026",
+      "time": "15.30 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "sets": [
         {
           "scoreB": 0,
@@ -1175,18 +1058,27 @@
           "scoreA": 0
         }
       ],
-      "venue": "SOR RW 017",
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794830356,
-        "nanoseconds": 761000000
-      },
-      "id": "custom-1794830356377",
-      "isCustom": true,
-      "time": "15.30 WIB"
+      "isCustom": true
     },
     {
+      "id": "custom-1794830395887",
       "sport": "Bola Voli",
+      "category": "Putra",
+      "round": "Group B",
+      "teamA": {
+        "rw": "RW 017",
+        "name": "Pesona Gading Cibitung",
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0003_60fa63df.png"
+      },
+      "teamB": {
+        "rw": "RW 022",
+        "name": "Kirana Cibitung",
+        "logo": "/images/logos/rw-022.svg"
+      },
+      "date": "Minggu, 6 Desember 2026",
+      "time": "16.30 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "sets": [
         {
           "scoreA": 0,
@@ -1204,52 +1096,27 @@
           "set": 3
         }
       ],
-      "status": "Segera",
-      "isCustom": true,
-      "time": "16.30 WIB",
-      "teamB": {
-        "rw": "RW 022",
-        "logo": "/images/logos/rw-022.svg",
-        "name": "Kirana Cibitung"
-      },
-      "teamA": {
-        "rw": "RW 017",
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0003_60fa63df.png",
-        "name": "Pesona Gading Cibitung"
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794830396,
-        "nanoseconds": 272000000
-      },
-      "id": "custom-1794830395887",
-      "category": "Putra",
-      "date": "Minggu, 6 Desember 2026",
-      "round": "Group B",
-      "venue": "SOR RW 017"
+      "isCustom": true
     },
     {
-      "isCustom": true,
-      "date": "Minggu, 6 Desember 2026",
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794830439,
-        "nanoseconds": 121000000
-      },
+      "id": "custom-1794830438728",
       "sport": "Tenis Meja",
+      "category": "Beregu Putra",
+      "round": "Group A",
       "teamA": {
+        "rw": "RW 017",
         "name": "Pesona Gading Cibitung",
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0003_60fa63df.png",
-        "rw": "RW 017"
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0003_60fa63df.png"
       },
       "teamB": {
-        "logo": "/images/logos/rw-022.svg",
+        "rw": "RW 022",
         "name": "Kirana Cibitung",
-        "rw": "RW 022"
+        "logo": "/images/logos/rw-022.svg"
       },
-      "id": "custom-1794830438728",
-      "status": "Segera",
+      "date": "Minggu, 6 Desember 2026",
       "time": "20.00 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "tableTennisMatches": [
         {
           "partai": 1,
@@ -1292,21 +1159,26 @@
           "scoreA": 0
         }
       ],
-      "round": "Group A",
-      "category": "Beregu Putra",
-      "venue": "SOR RW 017"
+      "isCustom": true
     },
     {
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794830470,
-        "nanoseconds": 733000000
-      },
-      "isCustom": true,
-      "venue": "SOR RW 017",
-      "round": "Group A",
-      "time": "20.00 WIB",
+      "id": "custom-1794830470350",
       "sport": "Tenis Meja",
+      "category": "Beregu Putra",
+      "round": "Group A",
+      "teamA": {
+        "rw": "RW 013",
+        "name": "Vila Mutiara Jaya",
+        "logo": "/assets/aistudio/RW_013_583b7ba0.png"
+      },
+      "teamB": {
+        "rw": "RW 025",
+        "name": "Graha Persada",
+        "logo": "/images/logos/rw-025.svg"
+      },
+      "date": "Minggu, 6 Desember 2026",
+      "time": "20.00 WIB",
+      "venue": "SOR RW 017",
       "status": "Segera",
       "tableTennisMatches": [
         {
@@ -1350,24 +1222,26 @@
           "partai": 5
         }
       ],
-      "teamB": {
-        "rw": "RW 025",
-        "name": "Graha Persada",
-        "logo": "/images/logos/rw-025.svg"
-      },
-      "teamA": {
-        "rw": "RW 013",
-        "name": "Vila Mutiara Jaya",
-        "logo": "/assets/aistudio/RW_013_583b7ba0.png"
-      },
-      "id": "custom-1794830470350",
-      "date": "Minggu, 6 Desember 2026",
-      "category": "Beregu Putra"
+      "isCustom": true
     },
     {
-      "venue": "SOR RW 017",
+      "id": "custom-1794830504054",
+      "sport": "Tenis Meja",
       "category": "Beregu Putra",
       "round": "Group B",
+      "teamA": {
+        "rw": "RW 016",
+        "name": "Pesona Gading Cibitung",
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0002_a75017a9.png"
+      },
+      "teamB": {
+        "rw": "RW 021",
+        "name": "Griya Wanajaya Asri",
+        "logo": "/images/logos/rw-021.svg"
+      },
+      "date": "Minggu, 6 Desember 2026",
+      "time": "20.00 WIB",
+      "venue": "SOR RW 017",
       "status": "Segera",
       "tableTennisMatches": [
         {
@@ -1411,35 +1285,27 @@
           "playerA": ""
         }
       ],
-      "time": "20.00 WIB",
-      "id": "custom-1794830504054",
-      "teamB": {
-        "logo": "/images/logos/rw-021.svg",
-        "name": "Griya Wanajaya Asri",
-        "rw": "RW 021"
-      },
-      "teamA": {
-        "name": "Pesona Gading Cibitung",
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0002_a75017a9.png",
-        "rw": "RW 016"
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794830504,
-        "nanoseconds": 456000000
-      },
-      "sport": "Tenis Meja",
-      "isCustom": true,
-      "date": "Minggu, 6 Desember 2026"
+      "isCustom": true
     },
     {
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794830592,
-        "nanoseconds": 289000000
-      },
+      "id": "custom-1794830591745",
+      "sport": "Bola Voli",
+      "category": "Putri",
       "round": "Sistem Bertemu",
+      "teamA": {
+        "rw": "RW 015",
+        "name": "Pesona Gading Cibitung",
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0001_c16704bb.png"
+      },
+      "teamB": {
+        "rw": "RW 022",
+        "name": "Kirana Cibitung",
+        "logo": "/images/logos/rw-022.svg"
+      },
+      "date": "Sabtu, 12 Desember 2026",
+      "time": "15.30 WIB",
       "venue": "SOR RW 017",
+      "status": "Segera",
       "sets": [
         {
           "scoreA": 0,
@@ -1457,39 +1323,27 @@
           "scoreA": 0
         }
       ],
-      "status": "Segera",
-      "time": "15.30 WIB",
-      "category": "Putri",
-      "isCustom": true,
-      "id": "custom-1794830591745",
-      "teamB": {
-        "rw": "RW 022",
-        "logo": "/images/logos/rw-022.svg",
-        "name": "Kirana Cibitung"
-      },
-      "teamA": {
-        "name": "Pesona Gading Cibitung",
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0001_c16704bb.png",
-        "rw": "RW 015"
-      },
-      "sport": "Bola Voli",
-      "date": "Sabtu, 12 Desember 2026"
+      "isCustom": true
     },
     {
-      "status": "Segera",
+      "id": "custom-1794830622858",
       "sport": "Bola Voli",
-      "isCustom": true,
-      "time": "16.30 WIB",
+      "category": "Putri",
+      "round": "Sistem Bertemu",
       "teamA": {
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0003_60fa63df.png",
         "rw": "RW 017",
-        "name": "Pesona Gading Cibitung"
+        "name": "Pesona Gading Cibitung",
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0003_60fa63df.png"
       },
       "teamB": {
         "rw": "RW 025",
         "name": "Graha Persada",
         "logo": "/images/logos/rw-025.svg"
       },
+      "date": "Sabtu, 12 Desember 2026",
+      "time": "16.30 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "sets": [
         {
           "scoreB": 0,
@@ -1507,21 +1361,27 @@
           "scoreB": 0
         }
       ],
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794830623,
-        "nanoseconds": 248000000
-      },
-      "date": "Sabtu, 12 Desember 2026",
-      "id": "custom-1794830622858",
-      "category": "Putri",
-      "venue": "SOR RW 017",
-      "round": "Sistem Bertemu"
+      "isCustom": true
     },
     {
-      "venue": "SOR RW 017",
+      "id": "custom-1794830677048",
+      "sport": "Bulu Tangkis",
+      "category": "Putri",
       "round": "Group B",
-      "isCustom": true,
+      "teamA": {
+        "rw": "RW 013",
+        "name": "Vila Mutiara Jaya",
+        "logo": "/assets/aistudio/RW_013_583b7ba0.png"
+      },
+      "teamB": {
+        "rw": "RW 025",
+        "name": "Graha Persada",
+        "logo": "/images/logos/rw-025.svg"
+      },
+      "date": "Sabtu, 12 Desember 2026",
+      "time": "20.00 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "badmintonDoubles": [
         {
           "pairA": "",
@@ -1548,36 +1408,27 @@
           "partai": 3
         }
       ],
-      "date": "Sabtu, 12 Desember 2026",
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794830677,
-        "nanoseconds": 442000000
-      },
-      "category": "Putri",
-      "id": "custom-1794830677048",
-      "teamB": {
-        "rw": "RW 025",
-        "name": "Graha Persada",
-        "logo": "/images/logos/rw-025.svg"
-      },
-      "teamA": {
-        "rw": "RW 013",
-        "logo": "/assets/aistudio/RW_013_583b7ba0.png",
-        "name": "Vila Mutiara Jaya"
-      },
-      "status": "Segera",
-      "sport": "Bulu Tangkis",
-      "time": "20.00 WIB"
+      "isCustom": true
     },
     {
-      "date": "Sabtu, 12 Desember 2026",
-      "isCustom": true,
-      "status": "Segera",
       "id": "custom-1794830713138",
+      "sport": "Bulu Tangkis",
+      "category": "Putra",
       "round": "Group A",
-      "venue": "SOR RW 017",
+      "teamA": {
+        "rw": "RW 013",
+        "name": "Vila Mutiara Jaya",
+        "logo": "/assets/aistudio/RW_013_583b7ba0.png"
+      },
+      "teamB": {
+        "rw": "RW 030",
+        "name": "Golden Cibitung",
+        "logo": "/images/logos/rw-030.svg"
+      },
+      "date": "Sabtu, 12 Desember 2026",
       "time": "20.00 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "badmintonDoubles": [
         {
           "pairA": "",
@@ -1604,33 +1455,27 @@
           "partai": 3
         }
       ],
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794830713,
-        "nanoseconds": 528000000
-      },
-      "sport": "Bulu Tangkis",
-      "teamA": {
-        "rw": "RW 013",
-        "logo": "/assets/aistudio/RW_013_583b7ba0.png",
-        "name": "Vila Mutiara Jaya"
-      },
-      "teamB": {
-        "name": "Golden Cibitung",
-        "rw": "RW 030",
-        "logo": "/images/logos/rw-030.svg"
-      },
-      "category": "Putra"
+      "isCustom": true
     },
     {
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794830763,
-        "nanoseconds": 607000000
-      },
-      "isCustom": true,
-      "venue": "SOR RW 017",
+      "id": "custom-1794830763213",
+      "sport": "Bulu Tangkis",
+      "category": "Putra",
       "round": "Group B",
+      "teamA": {
+        "rw": "RW 022",
+        "name": "Kirana Cibitung",
+        "logo": "/images/logos/rw-022.svg"
+      },
+      "teamB": {
+        "rw": "RW 025",
+        "name": "Graha Persada",
+        "logo": "/images/logos/rw-025.svg"
+      },
+      "date": "Sabtu, 12 Desember 2026",
+      "time": "20.00 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "badmintonDoubles": [
         {
           "scoreA": 0,
@@ -1657,88 +1502,71 @@
           "label": "Ganda 3"
         }
       ],
-      "time": "20.00 WIB",
-      "sport": "Bulu Tangkis",
-      "status": "Segera",
-      "teamA": {
-        "rw": "RW 022",
-        "logo": "/images/logos/rw-022.svg",
-        "name": "Kirana Cibitung"
-      },
-      "teamB": {
-        "rw": "RW 025",
-        "name": "Graha Persada",
-        "logo": "/images/logos/rw-025.svg"
-      },
-      "id": "custom-1794830763213",
-      "date": "Sabtu, 12 Desember 2026",
-      "category": "Putra"
+      "isCustom": true
     },
     {
-      "status": "Segera",
+      "id": "custom-1794830848642",
       "sport": "Futsal Anak",
-      "time": "07.30 WIB",
-      "isCustom": true,
-      "teamB": {
-        "rw": "RW 021",
-        "logo": "/images/logos/rw-021.svg",
-        "name": "Griya Wanajaya Asri"
-      },
+      "category": "Anak-Anak (U-12)",
+      "round": "Sistem Bertemu",
       "teamA": {
         "rw": "RW 022",
         "name": "Kirana Cibitung",
         "logo": "/images/logos/rw-022.svg"
       },
-      "futsalGoalScorers": [],
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794830849,
-        "nanoseconds": 201000000
+      "teamB": {
+        "rw": "RW 021",
+        "name": "Griya Wanajaya Asri",
+        "logo": "/images/logos/rw-021.svg"
       },
       "date": "Minggu, 13 Desember 2026",
-      "id": "custom-1794830848642",
-      "category": "Anak-Anak (U-12)",
+      "time": "07.30 WIB",
       "venue": "SOR RW 017",
-      "round": "Sistem Bertemu"
+      "status": "Segera",
+      "futsalGoalScorers": [],
+      "isCustom": true
     },
     {
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794830886,
-        "nanoseconds": 660000000
-      },
-      "round": "Sistem Bertemu",
-      "venue": "SOR RW 017",
-      "category": "Anak-Anak (U-12)",
-      "date": "Minggu, 13 Desember 2026",
-      "status": "Segera",
       "id": "custom-1794830886273",
+      "sport": "Futsal Anak",
+      "category": "Anak-Anak (U-12)",
+      "round": "Sistem Bertemu",
+      "teamA": {
+        "rw": "RW 013",
+        "name": "Vila Mutiara Jaya",
+        "logo": "/assets/aistudio/RW_013_583b7ba0.png"
+      },
       "teamB": {
         "rw": "RW 017",
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0003_60fa63df.png",
-        "name": "Pesona Gading Cibitung"
+        "name": "Pesona Gading Cibitung",
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0003_60fa63df.png"
       },
-      "teamA": {
-        "logo": "/assets/aistudio/RW_013_583b7ba0.png",
-        "name": "Vila Mutiara Jaya",
-        "rw": "RW 013"
-      },
-      "isCustom": true,
-      "sport": "Futsal Anak",
+      "date": "Minggu, 13 Desember 2026",
       "time": "08.30 WIB",
-      "futsalGoalScorers": []
+      "venue": "SOR RW 017",
+      "status": "Segera",
+      "futsalGoalScorers": [],
+      "isCustom": true
     },
     {
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794830934,
-        "nanoseconds": 168000000
+      "id": "custom-1794830933772",
+      "sport": "Bola Voli",
+      "category": "Putra",
+      "round": "Group A",
+      "teamA": {
+        "rw": "RW 013",
+        "name": "Vila Mutiara Jaya",
+        "logo": "/assets/aistudio/RW_013_583b7ba0.png"
       },
-      "status": "Segera",
+      "teamB": {
+        "rw": "RW 030",
+        "name": "Golden Cibitung",
+        "logo": "/images/logos/rw-030.svg"
+      },
+      "date": "Minggu, 13 Desember 2026",
       "time": "15.30 WIB",
       "venue": "SOR RW 017",
-      "round": "Group A",
-      "id": "custom-1794830933772",
+      "status": "Segera",
       "sets": [
         {
           "set": 1,
@@ -1756,44 +1584,27 @@
           "scoreA": 0
         }
       ],
-      "isCustom": true,
-      "teamB": {
-        "name": "Golden Cibitung",
-        "logo": "/images/logos/rw-030.svg",
-        "rw": "RW 030"
-      },
-      "teamA": {
-        "logo": "/assets/aistudio/RW_013_583b7ba0.png",
-        "name": "Vila Mutiara Jaya",
-        "rw": "RW 013"
-      },
-      "category": "Putra",
-      "date": "Minggu, 13 Desember 2026",
-      "sport": "Bola Voli"
+      "isCustom": true
     },
     {
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794830971,
-        "nanoseconds": 908000000
-      },
-      "venue": "SOR RW 017",
+      "id": "custom-1794830971504",
+      "sport": "Bola Voli",
       "category": "Putra",
-      "date": "Minggu, 13 Desember 2026",
       "round": "Group B",
+      "teamA": {
+        "rw": "RW 015",
+        "name": "Pesona Gading Cibitung",
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0001_c16704bb.png"
+      },
       "teamB": {
         "rw": "RW 022",
         "name": "Kirana Cibitung",
         "logo": "/images/logos/rw-022.svg"
       },
-      "teamA": {
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0001_c16704bb.png",
-        "name": "Pesona Gading Cibitung",
-        "rw": "RW 015"
-      },
-      "status": "Segera",
+      "date": "Minggu, 13 Desember 2026",
       "time": "16.30 WIB",
-      "isCustom": true,
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "sets": [
         {
           "scoreB": 0,
@@ -1811,27 +1622,27 @@
           "set": 3
         }
       ],
-      "id": "custom-1794830971504",
-      "sport": "Bola Voli"
+      "isCustom": true
     },
     {
-      "date": "Sabtu, 19 Desember 2026",
-      "round": "Sistem Bertemu",
-      "venue": "SOR RW 017",
       "id": "custom-1794831014233",
+      "sport": "Bola Voli",
       "category": "Putri",
-      "time": "15.30 WIB",
-      "teamB": {
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0001_c16704bb.png",
-        "name": "Pesona Gading Cibitung",
-        "rw": "RW 015"
-      },
+      "round": "Sistem Bertemu",
       "teamA": {
-        "logo": "/images/logos/rw-025.svg",
+        "rw": "RW 025",
         "name": "Graha Persada",
-        "rw": "RW 025"
+        "logo": "/images/logos/rw-025.svg"
       },
-      "isCustom": true,
+      "teamB": {
+        "rw": "RW 015",
+        "name": "Pesona Gading Cibitung",
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0001_c16704bb.png"
+      },
+      "date": "Sabtu, 19 Desember 2026",
+      "time": "15.30 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "sets": [
         {
           "scoreA": 0,
@@ -1849,39 +1660,27 @@
           "scoreA": 0
         }
       ],
-      "status": "Segera",
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794831014,
-        "nanoseconds": 631000000
-      },
-      "sport": "Bola Voli"
+      "isCustom": true
     },
     {
       "id": "custom-1794831125611",
-      "date": "Sabtu, 19 Desember 2026",
-      "isCustom": true,
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794831126,
-        "nanoseconds": 0
+      "sport": "Bola Voli",
+      "category": "Putri",
+      "round": "Sistem Bertemu",
+      "teamA": {
+        "rw": "RW 022",
+        "name": "Kirana Cibitung",
+        "logo": "/images/logos/rw-022.svg"
       },
+      "teamB": {
+        "rw": "RW 013",
+        "name": "Vila Mutiara Jaya",
+        "logo": "/assets/aistudio/RW_013_583b7ba0.png"
+      },
+      "date": "Sabtu, 19 Desember 2026",
+      "time": "16.30 WIB",
       "venue": "SOR RW 017",
       "status": "Segera",
-      "round": "Sistem Bertemu",
-      "time": "16.30 WIB",
-      "sport": "Bola Voli",
-      "teamB": {
-        "name": "Vila Mutiara Jaya",
-        "logo": "/assets/aistudio/RW_013_583b7ba0.png",
-        "rw": "RW 013"
-      },
-      "teamA": {
-        "logo": "/images/logos/rw-022.svg",
-        "name": "Kirana Cibitung",
-        "rw": "RW 022"
-      },
-      "category": "Putri",
       "sets": [
         {
           "scoreA": 0,
@@ -1898,21 +1697,28 @@
           "scoreB": 0,
           "scoreA": 0
         }
-      ]
+      ],
+      "isCustom": true
     },
     {
-      "status": "Segera",
+      "id": "custom-1794831187750",
+      "sport": "Bulu Tangkis",
+      "category": "Putri",
+      "round": "Group B",
       "teamA": {
-        "logo": "/assets/aistudio/RW_013_583b7ba0.png",
+        "rw": "RW 013",
         "name": "Vila Mutiara Jaya",
-        "rw": "RW 013"
+        "logo": "/assets/aistudio/RW_013_583b7ba0.png"
       },
       "teamB": {
         "rw": "RW 017",
         "name": "Pesona Gading Cibitung",
         "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0003_60fa63df.png"
       },
-      "isCustom": true,
+      "date": "Sabtu, 19 Desember 2026",
+      "time": "20.00 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "badmintonDoubles": [
         {
           "label": "Ganda 1",
@@ -1939,31 +1745,27 @@
           "pairB": ""
         }
       ],
-      "sport": "Bulu Tangkis",
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794831188,
-        "nanoseconds": 388000000
-      },
-      "time": "20.00 WIB",
-      "venue": "SOR RW 017",
-      "round": "Group B",
-      "id": "custom-1794831187750",
-      "category": "Putri",
-      "date": "Sabtu, 19 Desember 2026"
+      "isCustom": true
     },
     {
-      "time": "20.00 WIB",
-      "teamB": {
-        "logo": "/images/logos/rw-030.svg",
-        "rw": "RW 030",
-        "name": "Golden Cibitung"
-      },
+      "id": "custom-1794831267257",
+      "sport": "Bulu Tangkis",
+      "category": "Putri",
+      "round": "Group A",
       "teamA": {
         "rw": "RW 022",
-        "logo": "/images/logos/rw-022.svg",
-        "name": "Kirana Cibitung"
+        "name": "Kirana Cibitung",
+        "logo": "/images/logos/rw-022.svg"
       },
+      "teamB": {
+        "rw": "RW 030",
+        "name": "Golden Cibitung",
+        "logo": "/images/logos/rw-030.svg"
+      },
+      "date": "Sabtu, 19 Desember 2026",
+      "time": "20.00 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "badmintonDoubles": [
         {
           "pairA": "",
@@ -1990,32 +1792,27 @@
           "partai": 3
         }
       ],
-      "isCustom": true,
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794831267,
-        "nanoseconds": 966000000
-      },
-      "status": "Segera",
-      "sport": "Bulu Tangkis",
-      "date": "Sabtu, 19 Desember 2026",
-      "category": "Putri",
-      "round": "Group A",
-      "venue": "SOR RW 017",
-      "id": "custom-1794831267257"
+      "isCustom": true
     },
     {
+      "id": "custom-1794831314647",
+      "sport": "Bulu Tangkis",
       "category": "Putra",
+      "round": "Group B",
       "teamA": {
         "rw": "RW 016",
         "name": "Pesona Gading Cibitung",
         "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0002_a75017a9.png"
       },
       "teamB": {
+        "rw": "RW 022",
         "name": "Kirana Cibitung",
-        "logo": "/images/logos/rw-022.svg",
-        "rw": "RW 022"
+        "logo": "/images/logos/rw-022.svg"
       },
+      "date": "Sabtu, 19 Desember 2026",
+      "time": "20.00 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "badmintonDoubles": [
         {
           "pairA": "",
@@ -2042,95 +1839,71 @@
           "pairA": ""
         }
       ],
-      "status": "Segera",
-      "id": "custom-1794831314647",
-      "sport": "Bulu Tangkis",
-      "time": "20.00 WIB",
-      "venue": "SOR RW 017",
-      "round": "Group B",
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794831315,
-        "nanoseconds": 39000000
-      },
-      "isCustom": true,
-      "date": "Sabtu, 19 Desember 2026"
+      "isCustom": true
     },
     {
-      "round": "Sistem Bertemu",
-      "status": "Segera",
-      "venue": "SOR RW 017",
-      "date": "Minggu, 20 Desember 2026",
+      "id": "custom-1794831360258",
+      "sport": "Futsal Anak",
       "category": "Anak-Anak (U-12)",
-      "isCustom": true,
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794831360,
-        "nanoseconds": 649000000
-      },
+      "round": "Sistem Bertemu",
       "teamA": {
+        "rw": "RW 013",
         "name": "Vila Mutiara Jaya",
-        "logo": "/assets/aistudio/RW_013_583b7ba0.png",
-        "rw": "RW 013"
+        "logo": "/assets/aistudio/RW_013_583b7ba0.png"
       },
       "teamB": {
+        "rw": "RW 021",
         "name": "Griya Wanajaya Asri",
-        "logo": "/images/logos/rw-021.svg",
-        "rw": "RW 021"
+        "logo": "/images/logos/rw-021.svg"
       },
-      "futsalGoalScorers": [],
+      "date": "Minggu, 20 Desember 2026",
       "time": "07.30 WIB",
-      "sport": "Futsal Anak",
-      "id": "custom-1794831360258"
+      "venue": "SOR RW 017",
+      "status": "Segera",
+      "futsalGoalScorers": [],
+      "isCustom": true
     },
     {
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794831393,
-        "nanoseconds": 183000000
-      },
-      "time": "08.30 WIB",
+      "id": "custom-1794831392792",
       "sport": "Futsal Anak",
-      "isCustom": true,
+      "category": "Anak-Anak (U-12)",
+      "round": "Sistem Bertemu",
       "teamA": {
         "rw": "RW 022",
-        "logo": "/images/logos/rw-022.svg",
-        "name": "Kirana Cibitung"
+        "name": "Kirana Cibitung",
+        "logo": "/images/logos/rw-022.svg"
       },
       "teamB": {
         "rw": "RW 025",
         "name": "Graha Persada",
         "logo": "/images/logos/rw-025.svg"
       },
-      "status": "Segera",
       "date": "Minggu, 20 Desember 2026",
-      "category": "Anak-Anak (U-12)",
+      "time": "08.30 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "futsalGoalScorers": [],
-      "id": "custom-1794831392792",
-      "round": "Sistem Bertemu",
-      "venue": "SOR RW 017"
+      "isCustom": true
     },
     {
-      "isCustom": true,
+      "id": "custom-1794831470727",
+      "sport": "Bulu Tangkis",
+      "category": "Putri",
+      "round": "Group B",
       "teamA": {
+        "rw": "RW 015",
         "name": "Pesona Gading Cibitung",
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0001_c16704bb.png",
-        "rw": "RW 015"
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0001_c16704bb.png"
       },
       "teamB": {
+        "rw": "RW 017",
         "name": "Pesona Gading Cibitung",
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0003_60fa63df.png",
-        "rw": "RW 017"
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0003_60fa63df.png"
       },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794831471,
-        "nanoseconds": 262000000
-      },
-      "sport": "Bulu Tangkis",
       "date": "Sabtu, 26 Desember 2026",
+      "time": "20.00 WIB",
       "venue": "SOR RW 017",
-      "round": "Group B",
+      "status": "Segera",
       "badmintonDoubles": [
         {
           "scoreA": 0,
@@ -2157,36 +1930,27 @@
           "scoreA": 0
         }
       ],
-      "status": "Segera",
-      "category": "Putri",
-      "id": "custom-1794831470727",
-      "time": "20.00 WIB"
+      "isCustom": true
     },
     {
-      "isCustom": true,
+      "id": "custom-1794831523097",
+      "sport": "Bulu Tangkis",
+      "category": "Putra",
+      "round": "Group B",
+      "teamA": {
+        "rw": "RW 015",
+        "name": "Pesona Gading Cibitung",
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0001_c16704bb.png"
+      },
+      "teamB": {
+        "rw": "RW 022",
+        "name": "Kirana Cibitung",
+        "logo": "/images/logos/rw-022.svg"
+      },
+      "date": "Sabtu, 26 Desember 2026",
       "time": "20.00 WIB",
       "venue": "SOR RW 017",
       "status": "Segera",
-      "round": "Group B",
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794831523,
-        "nanoseconds": 502000000
-      },
-      "date": "Sabtu, 26 Desember 2026",
-      "id": "custom-1794831523097",
-      "sport": "Bulu Tangkis",
-      "teamB": {
-        "rw": "RW 022",
-        "logo": "/images/logos/rw-022.svg",
-        "name": "Kirana Cibitung"
-      },
-      "teamA": {
-        "name": "Pesona Gading Cibitung",
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0001_c16704bb.png",
-        "rw": "RW 015"
-      },
-      "category": "Putra",
       "badmintonDoubles": [
         {
           "partai": 1,
@@ -2212,28 +1976,27 @@
           "label": "Ganda 3",
           "pairB": ""
         }
-      ]
+      ],
+      "isCustom": true
     },
     {
       "id": "custom-1794831578119",
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1794831578,
-        "nanoseconds": 537000000
+      "sport": "Bulu Tangkis",
+      "category": "Putra",
+      "round": "Group A",
+      "teamA": {
+        "rw": "RW 017",
+        "name": "Pesona Gading Cibitung",
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0003_60fa63df.png"
+      },
+      "teamB": {
+        "rw": "RW 030",
+        "name": "Golden Cibitung",
+        "logo": "/images/logos/rw-030.svg"
       },
       "date": "Sabtu, 26 Desember 2026",
-      "sport": "Bulu Tangkis",
-      "teamB": {
-        "logo": "/images/logos/rw-030.svg",
-        "name": "Golden Cibitung",
-        "rw": "RW 030"
-      },
-      "teamA": {
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0003_60fa63df.png",
-        "rw": "RW 017",
-        "name": "Pesona Gading Cibitung"
-      },
-      "isCustom": true,
+      "time": "20.00 WIB",
+      "venue": "SOR RW 017",
       "status": "Segera",
       "badmintonDoubles": [
         {
@@ -2261,16 +2024,26 @@
           "partai": 3
         }
       ],
-      "time": "20.00 WIB",
-      "category": "Putra",
-      "venue": "SOR RW 017",
-      "round": "Group A"
+      "isCustom": true
     },
     {
-      "round": "Group B",
-      "venue": "SOR RW 017",
       "id": "custom-1795063751800",
+      "sport": "Tenis Meja",
+      "category": "Beregu Putra",
+      "round": "Group B",
+      "teamA": {
+        "rw": "RW 015",
+        "name": "Pesona Gading Cibitung",
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0001_c16704bb.png"
+      },
+      "teamB": {
+        "rw": "RW 030",
+        "name": "Golden Cibitung",
+        "logo": "/images/logos/rw-030.svg"
+      },
       "date": "Minggu, 6 Desember 2026",
+      "time": "20.00 WIB",
+      "venue": "SOR RW 017",
       "status": "Segera",
       "tableTennisMatches": [
         {
@@ -2314,47 +2087,27 @@
           "scoreA": 0
         }
       ],
-      "category": "Beregu Putra",
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1795063751,
-        "nanoseconds": 963000000
-      },
-      "isCustom": true,
-      "teamB": {
-        "logo": "/images/logos/rw-030.svg",
-        "name": "Golden Cibitung",
-        "rw": "RW 030"
-      },
-      "teamA": {
-        "rw": "RW 015",
-        "name": "Pesona Gading Cibitung",
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0001_c16704bb.png"
-      },
-      "sport": "Tenis Meja",
-      "time": "20.00 WIB"
+      "isCustom": true
     },
     {
-      "isCustom": true,
+      "id": "custom-1795103622362",
+      "sport": "Bola Voli",
+      "category": "Putra",
+      "round": "Group A",
+      "teamA": {
+        "rw": "RW 025",
+        "name": "Graha Persada",
+        "logo": "/images/logos/rw-025.svg"
+      },
       "teamB": {
         "rw": "RW 030",
         "name": "Golden Cibitung",
         "logo": "/images/logos/rw-030.svg"
       },
-      "teamA": {
-        "logo": "/images/logos/rw-025.svg",
-        "name": "Graha Persada",
-        "rw": "RW 025"
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1795317859,
-        "nanoseconds": 190000000
-      },
-      "sport": "Bola Voli",
       "date": "Minggu, 27 Desember 2026",
+      "time": "15.30 WIB",
       "venue": "SOR RW 017",
-      "round": "Group A",
+      "status": "Segera",
       "sets": [
         {
           "scoreA": 0,
@@ -2372,25 +2125,27 @@
           "scoreB": 0
         }
       ],
-      "status": "Segera",
-      "category": "Putra",
-      "time": "15.30 WIB",
-      "id": "custom-1795103622362"
+      "isCustom": true
     },
     {
-      "date": "Minggu, 20 Desember 2026",
-      "category": "Putra",
-      "status": "Segera",
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1795103814,
-        "nanoseconds": 51000000
-      },
-      "round": "Group B",
-      "venue": "SOR RW 017",
-      "time": "15.30 WIB",
-      "sport": "Bola Voli",
       "id": "custom-1795103813873",
+      "sport": "Bola Voli",
+      "category": "Putra",
+      "round": "Group B",
+      "teamA": {
+        "rw": "RW 017",
+        "name": "Pesona Gading Cibitung",
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0003_60fa63df.png"
+      },
+      "teamB": {
+        "rw": "RW 021",
+        "name": "Griya Wanajaya Asri",
+        "logo": "/images/logos/rw-021.svg"
+      },
+      "date": "Minggu, 20 Desember 2026",
+      "time": "15.30 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "sets": [
         {
           "set": 1,
@@ -2408,24 +2163,27 @@
           "scoreB": 0
         }
       ],
-      "teamA": {
-        "rw": "RW 017",
-        "name": "Pesona Gading Cibitung",
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0003_60fa63df.png"
-      },
-      "teamB": {
-        "rw": "RW 021",
-        "logo": "/images/logos/rw-021.svg",
-        "name": "Griya Wanajaya Asri"
-      },
       "isCustom": true
     },
     {
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1795103861,
-        "nanoseconds": 305000000
+      "id": "custom-1795103861646",
+      "sport": "Bola Voli",
+      "category": "Putra",
+      "round": "Group A",
+      "teamA": {
+        "rw": "RW 016",
+        "name": "Pesona Gading Cibitung",
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0002_a75017a9.png"
       },
+      "teamB": {
+        "rw": "RW 025",
+        "name": "Graha Persada",
+        "logo": "/images/logos/rw-025.svg"
+      },
+      "date": "Minggu, 20 Desember 2026",
+      "time": "16.30 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "sets": [
         {
           "scoreB": 0,
@@ -2443,39 +2201,27 @@
           "scoreB": 0
         }
       ],
-      "status": "Segera",
-      "isCustom": true,
-      "venue": "SOR RW 017",
-      "round": "Group A",
-      "time": "16.30 WIB",
-      "id": "custom-1795103861646",
-      "sport": "Bola Voli",
-      "category": "Putra",
-      "teamB": {
-        "rw": "RW 025",
-        "name": "Graha Persada",
-        "logo": "/images/logos/rw-025.svg"
-      },
-      "teamA": {
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0002_a75017a9.png",
-        "name": "Pesona Gading Cibitung",
-        "rw": "RW 016"
-      },
-      "date": "Minggu, 20 Desember 2026"
+      "isCustom": true
     },
     {
-      "date": "Minggu, 13 Desember 2026",
-      "category": "Beregu Putra",
-      "status": "Segera",
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1795104079,
-        "nanoseconds": 180000000
-      },
-      "round": "Group B",
-      "venue": "SOR RW 017",
-      "time": "20.00 WIB",
+      "id": "custom-1795104079037",
       "sport": "Tenis Meja",
+      "category": "Beregu Putra",
+      "round": "Group B",
+      "teamA": {
+        "rw": "RW 015",
+        "name": "Pesona Gading Cibitung",
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0001_c16704bb.png"
+      },
+      "teamB": {
+        "rw": "RW 016",
+        "name": "Pesona Gading Cibitung",
+        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0002_a75017a9.png"
+      },
+      "date": "Minggu, 13 Desember 2026",
+      "time": "20.00 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "tableTennisMatches": [
         {
           "label": "Ganda 1",
@@ -2518,42 +2264,27 @@
           "scoreA": 0
         }
       ],
-      "teamB": {
-        "rw": "RW 016",
-        "name": "Pesona Gading Cibitung",
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0002_a75017a9.png"
-      },
-      "teamA": {
-        "rw": "RW 015",
-        "logo": "/assets/aistudio/KOMITE_OLAHRAGA_20261106_122814_0001_c16704bb.png",
-        "name": "Pesona Gading Cibitung"
-      },
-      "id": "custom-1795104079037",
       "isCustom": true
     },
     {
+      "id": "custom-1795104128425",
       "sport": "Tenis Meja",
-      "status": "Segera",
-      "isCustom": true,
-      "time": "20.00 WIB",
-      "teamB": {
-        "rw": "RW 030",
-        "logo": "/images/logos/rw-030.svg",
-        "name": "Golden Cibitung"
-      },
+      "category": "Beregu Putra",
+      "round": "Group B",
       "teamA": {
         "rw": "RW 021",
-        "logo": "/images/logos/rw-021.svg",
-        "name": "Griya Wanajaya Asri"
+        "name": "Griya Wanajaya Asri",
+        "logo": "/images/logos/rw-021.svg"
       },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1795104128,
-        "nanoseconds": 83000000
+      "teamB": {
+        "rw": "RW 030",
+        "name": "Golden Cibitung",
+        "logo": "/images/logos/rw-030.svg"
       },
       "date": "Minggu, 13 Desember 2026",
-      "id": "custom-1795104128425",
-      "category": "Beregu Putra",
+      "time": "20.00 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "tableTennisMatches": [
         {
           "label": "Ganda 1",
@@ -2596,62 +2327,65 @@
           "partai": 5
         }
       ],
-      "venue": "SOR RW 017",
-      "round": "Group B"
+      "isCustom": true
     },
     {
-      "venue": "SOR RW 017",
-      "round": "Group A",
-      "isCustom": true,
-      "date": "Minggu, 29 November 2026",
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1795317231,
-        "nanoseconds": 133000000
-      },
-      "sport": "Bola Voli",
-      "status": "Segera",
-      "sets": [
-        {
-          "scoreB": 0,
-          "set": 1,
-          "scoreA": 0
-        },
-        {
-          "set": 2,
-          "scoreA": 0,
-          "scoreB": 0
-        },
-        {
-          "set": 3,
-          "scoreA": 0,
-          "scoreB": 0
-        }
-      ],
-      "category": "Putra",
       "id": "custom-1795317229970",
-      "time": "16.30 WIB",
+      "sport": "Bola Voli",
+      "category": "Putra",
+      "round": "Group A",
       "teamA": {
-        "logo": "/assets/aistudio/RW_013_583b7ba0.png",
+        "rw": "RW 013",
         "name": "Vila Mutiara Jaya",
-        "rw": "RW 013"
+        "logo": "/assets/aistudio/RW_013_583b7ba0.png"
       },
       "teamB": {
         "rw": "RW 025",
-        "logo": "/images/logos/rw-025.svg",
-        "name": "Graha Persada"
-      }
+        "name": "Graha Persada",
+        "logo": "/images/logos/rw-025.svg"
+      },
+      "date": "Minggu, 29 November 2026",
+      "time": "16.30 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
+      "sets": [
+        {
+          "scoreB": 0,
+          "set": 1,
+          "scoreA": 0
+        },
+        {
+          "set": 2,
+          "scoreA": 0,
+          "scoreB": 0
+        },
+        {
+          "set": 3,
+          "scoreA": 0,
+          "scoreB": 0
+        }
+      ],
+      "isCustom": true
     },
     {
-      "category": "Putra",
-      "time": "15.30 WIB",
-      "status": "Segera",
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1795415185,
-        "nanoseconds": 205000000
-      },
       "id": "custom-1795415182751",
+      "sport": "Bola Voli",
+      "category": "Putra",
+      "round": "Group A",
+      "teamA": {
+        "rw": "RW 013",
+        "name": "Vila Mutiara Jaya",
+        "logo": "/assets/aistudio/RW_013_583b7ba0.png"
+      },
+      "teamB": {
+        "rw": "RW 025",
+        "name": "Graha Persada",
+        "logo": "/images/logos/rw-025.svg"
+      },
+      "date": "26-12-2026",
+      "time": "15.30 WIB",
+      "venue": "SOR RW 017",
+      "status": "Segera",
       "sets": [
         {
           "scoreB": 0,
@@ -2669,20 +2403,6 @@
           "scoreA": 0
         }
       ],
-      "venue": "SOR RW 017",
-      "round": "Group A",
-      "date": "26-12-2026",
-      "sport": "Bola Voli",
-      "teamB": {
-        "logo": "/images/logos/rw-025.svg",
-        "name": "Graha Persada",
-        "rw": "RW 025"
-      },
-      "teamA": {
-        "logo": "/assets/aistudio/RW_013_583b7ba0.png",
-        "name": "Vila Mutiara Jaya",
-        "rw": "RW 013"
-      },
       "isCustom": true
     },
     {
@@ -2704,7 +2424,6 @@
       "time": "15.30 WIB",
       "venue": "SOR RW 017",
       "status": "Segera",
-      "isCustom": true,
       "sets": [
         {
           "set": 1,
@@ -2721,7 +2440,8 @@
           "scoreA": 0,
           "scoreB": 0
         }
-      ]
+      ],
+      "isCustom": true
     }
   ],
   "defaultMatchOverrides": {},
@@ -2900,29 +2620,6 @@
           "scoreB": 0,
           "playerA": "Fauji / Wahyu",
           "partai": 5
-        }
-      ]
-    },
-    "m1": {
-      "status": "Selesai",
-      "scoreA": 2,
-      "scoreB": 1,
-      "winner": "RW 013",
-      "sets": [
-        {
-          "set": 1,
-          "scoreA": 25,
-          "scoreB": 22
-        },
-        {
-          "scoreB": 25,
-          "scoreA": 15,
-          "set": 2
-        },
-        {
-          "set": 3,
-          "scoreB": 12,
-          "scoreA": 15
         }
       ]
     },

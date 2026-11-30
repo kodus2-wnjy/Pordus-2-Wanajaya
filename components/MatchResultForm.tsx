@@ -32,8 +32,8 @@ export interface MatchResultPayload {
 interface MatchResultFormProps {
   matches: MatchItem[];
   initialMatchId?: string;
-  onSaveResult: (matchId: string, result: MatchResultPayload) => void;
-  onResetResult?: (matchId: string) => void;
+  onSaveResult: (matchId: string, result: MatchResultPayload) => Promise<void> | void;
+  onResetResult?: (matchId: string) => Promise<void> | void;
   hasOverride?: (matchId: string) => boolean;
   onClose: () => void;
 }
@@ -180,6 +180,7 @@ export default function MatchResultForm({
     deriveInitialWinnerMode(startingMatch)
   );
   const [errorMessage, setErrorMessage] = useState<string>('');
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   const selectedMatch = matches.find((m) => m.id === selectedMatchId) || startingMatch;
   const isVolleyball = selectedMatch?.sport === 'Bola Voli';
@@ -405,8 +406,9 @@ export default function MatchResultForm({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setErrorMessage('');
 
     if (!selectedMatch) {
@@ -439,53 +441,69 @@ export default function MatchResultForm({
       else if (parsedB > parsedA) resolvedWinner = selectedMatch.teamB.rw;
     }
 
-    onSaveResult(selectedMatch.id, {
-      status,
-      scoreA: parsedA,
-      scoreB: parsedB,
-      winner: resolvedWinner,
-      ...(isVolleyball
-        ? {
-            sets: sets.map((s) => ({
-              set: s.set,
-              scoreA: toScoreNum(s.scoreA),
-              scoreB: toScoreNum(s.scoreB),
-            })),
-          }
-        : {}),
-      ...(isBadminton
-        ? {
-            badmintonDoubles: badmintonDoubles.map((d) => ({
-              ...d,
-              scoreA: toScoreNum(d.scoreA),
-              scoreB: toScoreNum(d.scoreB),
-              pairA: d.pairA?.trim() || '',
-              pairB: d.pairB?.trim() || '',
-            })),
-          }
-        : {}),
-      ...(isTableTennis
-        ? {
-            tableTennisMatches: tableTennisMatches.map((p) => ({
-              ...p,
-              scoreA: toScoreNum(p.scoreA),
-              scoreB: toScoreNum(p.scoreB),
-              playerA: p.playerA?.trim() || '',
-              playerB: p.playerB?.trim() || '',
-            })),
-          }
-        : {}),
-      ...(isFutsal
-        ? {
-            futsalGoalScorers: futsalGoalScorers.map((g) => ({
-              ...g,
-              playerName: g.playerName.trim(),
-              goals: Math.max(1, g.goals || 1),
-              minute: g.minute?.trim() || '',
-            })),
-          }
-        : {}),
-    });
+    try {
+      setIsSubmitting(true);
+      await onSaveResult(selectedMatch.id, {
+        status,
+        scoreA: parsedA,
+        scoreB: parsedB,
+        winner: resolvedWinner,
+        ...(isVolleyball
+          ? {
+              sets: sets.map((s) => ({
+                set: s.set,
+                scoreA: toScoreNum(s.scoreA),
+                scoreB: toScoreNum(s.scoreB),
+              })),
+            }
+          : {}),
+        ...(isBadminton
+          ? {
+              badmintonDoubles: badmintonDoubles.map((d) => ({
+                ...d,
+                scoreA: toScoreNum(d.scoreA),
+                scoreB: toScoreNum(d.scoreB),
+                pairA: d.pairA?.trim() || '',
+                pairB: d.pairB?.trim() || '',
+              })),
+            }
+          : {}),
+        ...(isTableTennis
+          ? {
+              tableTennisMatches: tableTennisMatches.map((p) => ({
+                ...p,
+                scoreA: toScoreNum(p.scoreA),
+                scoreB: toScoreNum(p.scoreB),
+                playerA: p.playerA?.trim() || '',
+                playerB: p.playerB?.trim() || '',
+              })),
+            }
+          : {}),
+        ...(isFutsal
+          ? {
+              futsalGoalScorers: futsalGoalScorers.map((g) => ({
+                ...g,
+                playerName: g.playerName.trim(),
+                goals: Math.max(1, g.goals || 1),
+                minute: g.minute?.trim() || '',
+              })),
+            }
+          : {}),
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleResetClick = async () => {
+    if (!selectedMatch || !onResetResult || isSubmitting) return;
+    setErrorMessage('');
+    try {
+      setIsSubmitting(true);
+      await onResetResult(selectedMatch.id);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   if (!selectedMatch) {
@@ -1115,8 +1133,9 @@ export default function MatchResultForm({
             {hasOverride?.(selectedMatch.id) && onResetResult && (
               <button
                 type="button"
-                onClick={() => onResetResult(selectedMatch.id)}
-                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-white/5 hover:bg-rose-500/15 border border-white/10 hover:border-rose-400/35 text-xs font-semibold text-slate-300 hover:text-rose-200 transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                disabled={isSubmitting}
+                onClick={handleResetClick}
+                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-white/5 hover:bg-rose-500/15 border border-white/10 hover:border-rose-400/35 text-xs font-semibold text-slate-300 hover:text-rose-200 transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Reset Skor</span>
@@ -1124,17 +1143,19 @@ export default function MatchResultForm({
             )}
             <button
               type="button"
+              disabled={isSubmitting}
               onClick={onClose}
-              className="min-h-[44px] px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="min-h-[44px] px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-200 transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Batal
             </button>
             <button
               type="submit"
-              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-400 text-slate-950 font-bold text-xs shadow-lg hover:shadow-[0_0_24px_rgba(52,211,153,0.35)] active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+              disabled={isSubmitting}
+              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-400 text-slate-950 font-bold text-xs shadow-lg hover:shadow-[0_0_24px_rgba(52,211,153,0.35)] active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <CheckCircle2 className="w-4 h-4" />
-              <span>Simpan Hasil</span>
+              <span>{isSubmitting ? 'Menyimpan...' : 'Simpan Hasil'}</span>
             </button>
           </div>
         </div>

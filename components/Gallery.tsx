@@ -9,6 +9,7 @@ import {
   Upload,
   Trash2,
   CheckCircle2,
+  AlertCircle,
   ChevronLeft,
   ChevronRight,
   Play,
@@ -48,6 +49,7 @@ export default function Gallery({
   const [activePhotoId, setActivePhotoId] = useState<string | null>(null);
   const [editingItem, setEditingItem] = useState<GalleryItem | null>(null);
   const [successMessage, setSuccessMessage] = useState<string>('');
+  const [errorMessage, setErrorMessage] = useState<string>('');
   const touchStartXRef = useRef<number | null>(null);
 
   const {
@@ -298,9 +300,11 @@ export default function Gallery({
       onRequestAdminLogin?.();
       return false;
     }
+    setErrorMessage('');
+    setSuccessMessage('');
     const result = await saveGalleryItems(newItems);
     if (!result.syncedToCloud) {
-      setSuccessMessage('Gagal mengunggah foto ke galeri.');
+      setErrorMessage(result.errorMessage || 'Gagal mengunggah foto ke galeri.');
       return false;
     }
     setFilter('Foto Baru');
@@ -321,9 +325,14 @@ export default function Gallery({
       onRequestAdminLogin();
       return;
     }
+    setErrorMessage('');
+    setSuccessMessage('');
     const remainingCount = customItems.filter((entry) => entry.id !== item.id).length;
     const res = await removeGalleryItem(item);
-    if (!res.syncedToCloud) return;
+    if (!res.syncedToCloud) {
+      setErrorMessage(res.errorMessage || 'Gagal menghapus foto dari galeri.');
+      return;
+    }
     if (activePhotoId === item.id) {
       setActivePhotoId(null);
     }
@@ -352,8 +361,11 @@ export default function Gallery({
       onRequestAdminLogin();
       return false;
     }
+    setErrorMessage('');
+    setSuccessMessage('');
     const result = await updateGalleryItem(editingItem, patch);
     if (!result.syncedToCloud) {
+      setErrorMessage(result.errorMessage || 'Gagal memperbarui keterangan foto.');
       return false;
     }
     setSuccessMessage(
@@ -544,6 +556,29 @@ export default function Gallery({
             </div>
           </div>
         </div>
+
+        {/* Error Feedback Banner */}
+        {errorMessage && (
+          <div
+            role="alert"
+            className="mb-6 p-4 rounded-2xl bg-rose-500/15 border border-rose-400/35 flex items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-3">
+              <AlertCircle className="w-5 h-5 text-rose-400 shrink-0" />
+              <p className="text-xs sm:text-sm font-medium text-rose-100">
+                {errorMessage}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setErrorMessage('')}
+              aria-label="Tutup pesan error"
+              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg hover:bg-white/10 text-rose-200 transition-colors cursor-pointer shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
 
         {/* Success Feedback Banner */}
         {successMessage && (

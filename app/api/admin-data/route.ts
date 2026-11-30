@@ -2,29 +2,66 @@ import { NextRequest, NextResponse } from 'next/server';
 import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
-import type { GalleryItem, MatchItem } from '@/data/pordusData';
+import type { MatchItem } from '@/data/pordusData';
 import type { MatchResultPayload } from '@/components/MatchResultForm';
 import seedDataJson from '@/data/admin-data-seed.json';
+import {
+  firestoreDeleteDocument,
+  firestoreGetDocument,
+  firestoreQueryCollection,
+  firestoreUpsertDocument,
+} from '@/lib/firestoreRest';
 
-export interface AdminDataset {
+export interface MatchesAdminDataset {
   version: number;
   updatedAt: string;
   customMatches: MatchItem[];
   defaultMatchOverrides: Record<string, MatchItem>;
   resultOverrides: Record<string, MatchResultPayload>;
-  galleryCustomItems: GalleryItem[];
-  galleryDefaultOverrides: Record<string, GalleryItem>;
 }
 
-const TMP_ADMIN_DATA_PATH = path.join(os.tmpdir(), 'pordus2-admin-data.json');
+const TMP_ADMIN_DATA_PATH = path.join(os.tmpdir(), 'pordus2-matches-data.json');
 const REPO_SEED_PATH = path.join(process.cwd(), 'data', 'admin-data-seed.json');
+const FIRESTORE_CACHE_TTL_MS = 45_000;
 
-let memoryDataset: AdminDataset | null = null;
+let memoryDataset: MatchesAdminDataset | null = null;
+let lastFirestoreSyncAt = 0;
 
 function sanitizeId(raw: unknown): string {
   return String(raw || '')
     .replace(/[^a-zA-Z0-9_-]/g, '')
     .slice(0, 128);
+}
+
+function clampScore(val: unknown): number {
+  const n = typeof val === 'number' ? val : Number(val);
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.min(999, Math.round(n)));
+}
+
+function sanitizeMatchTeam(raw: unknown, fallbackRw: string): MatchItem['teamA'] {
+  const team =
+    raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const rw = String(team.rw || fallbackRw).trim().slice(0, 40) || fallbackRw;
+  const name =
+    typeof team.name === 'string' && team.name.trim()
+      ? team.name.trim().slice(0, 100)
+      : undefined;
+  const logo =
+    typeof team.logo === 'string' && team.logo.trim()
+      ? team.logo.trim().slice(0, 300)
+      : undefined;
+  const score =
+    typeof team.score === 'number' && Number.isFinite(team.score)
+      ? clampScore(team.score)
+      : undefined;
+
+  return {
+    rw,
+    ...(name ? { name } : {}),
+    ...(logo ? { logo } : {}),
+    ...(score !== undefined ? { score } : {}),
+  };
 }
 
 function sanitizeMatchItem(raw: unknown): MatchItem | null {
@@ -33,73 +70,119 @@ function sanitizeMatchItem(raw: unknown): MatchItem | null {
   const id = sanitizeId(obj.id);
   if (!id) return null;
 
-  const teamA =
-    obj.teamA && typeof obj.teamA === 'object'
-      ? (obj.teamA as MatchItem['teamA'])
-      : { rw: 'RW 015' };
-  const teamB =
-    obj.teamB && typeof obj.teamB === 'object'
-      ? (obj.teamB as MatchItem['teamB'])
-      : { rw: 'RW 016' };
+  const allowedSports: MatchItem['sport'][] = [
+    'Bulu Tangkis',
+    'Bola Voli',
+    'Tenis Meja',
+    'Futsal Anak',
+  ];
+  const sport = allowedSports.includes(obj.sport as MatchItem['sport'])
+    ? (obj.sport as MatchItem['sport'])
+    : 'Bulu Tangkis';
 
-  const match: MatchItem = {
-    id,
-    sport: (obj.sport as MatchItem['sport']) || 'Bulu Tangkis',
-    category: String(obj.category || '').trim() || 'Dewasa',
-    round: String(obj.round || '').trim() || 'Penyisihan',
-    teamA: {
-      rw: String(teamA.rw || '').trim() || 'RW 015',
-      ...(teamA.name ? { name: String(teamA.name) } : {}),
-      ...(teamA.logo ? { logo: String(teamA.logo) } : {}),
-      ...(typeof teamA.score === 'number' ? { score: teamA.score } : {}),
-    },
-    teamB: {
-      rw: String(teamB.rw || '').trim() || 'RW 016',
-      ...(teamB.name ? { name: String(teamB.name) } : {}),
-      ...(teamB.logo ? { logo: String(teamB.logo) } : {}),
-      ...(typeof teamB.score === 'number' ? { score: teamB.score } : {}),
-    },
-    date: String(obj.date || '').trim(),
-    time: String(obj.time || '').trim(),
-    venue: String(obj.venue || '').trim(),
-    status: (obj.status as MatchItem['status']) || 'Segera',
-    ...(obj.winner ? { winner: String(obj.winner) } : {}),
-    ...(Array.isArray(obj.sets) ? { sets: obj.sets as MatchItem['sets'] } : {}),
-    ...(Array.isArray(obj.badmintonDoubles)
-      ? { badmintonDoubles: obj.badmintonDoubles as MatchItem['badmintonDoubles'] }
-      : {}),
-    ...(Array.isArray(obj.tableTennisMatches)
-      ? { tableTennisMatches: obj.tableTennisMatches as MatchItem['tableTennisMatches'] }
-      : {}),
-    ...(Array.isArray(obj.futsalGoalScorers)
-      ? { futsalGoalScorers: obj.futsalGoalScorers as MatchItem['futsalGoalScorers'] }
-      : {}),
-    ...(typeof obj.isCustom === 'boolean' ? { isCustom: obj.isCustom } : {}),
-  };
+  const allowedStatuses: MatchItem['status'][] = [
+    'Selesai',
+    'Sedang Berlangsung',
+    'Segera',
+  ];
+  const status = allowedStatuses.includes(obj.status as MatchItem['status'])
+    ? (obj.status as MatchItem['status'])
+    : 'Segera';
 
-  return match;
-}
-
-function sanitizeGalleryItem(raw: unknown): GalleryItem | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const obj = raw as Record<string, unknown>;
-  const id = sanitizeId(obj.id);
-  const title = String(obj.title || '').trim().slice(0, 160);
-  const imageUrl = String(obj.imageUrl || '').trim();
-  if (!id || !title || !imageUrl) return null;
+  const winner =
+    typeof obj.winner === 'string' && obj.winner.trim()
+      ? obj.winner.trim().slice(0, 40)
+      : undefined;
 
   return {
     id,
-    title,
-    category: (obj.category as GalleryItem['category']) || 'Seremoni',
-    imageUrl,
-    caption: String(obj.caption || '').trim().slice(0, 500),
-    date: String(obj.date || '').trim().slice(0, 80),
+    sport,
+    category: String(obj.category || 'Dewasa').trim().slice(0, 64) || 'Dewasa',
+    round: String(obj.round || 'Penyisihan').trim().slice(0, 64) || 'Penyisihan',
+    teamA: sanitizeMatchTeam(obj.teamA, 'RW 015'),
+    teamB: sanitizeMatchTeam(obj.teamB, 'RW 016'),
+    date: String(obj.date || '-').trim().slice(0, 80) || '-',
+    time: String(obj.time || '-').trim().slice(0, 40) || '-',
+    venue: String(obj.venue || 'SOR RW 017').trim().slice(0, 120) || 'SOR RW 017',
+    status,
+    ...(winner ? { winner } : {}),
+    ...(Array.isArray(obj.sets)
+      ? { sets: (obj.sets as MatchItem['sets'])!.slice(0, 10) }
+      : {}),
+    ...(Array.isArray(obj.badmintonDoubles)
+      ? {
+          badmintonDoubles: (
+            obj.badmintonDoubles as MatchItem['badmintonDoubles']
+          )!.slice(0, 5),
+        }
+      : {}),
+    ...(Array.isArray(obj.tableTennisMatches)
+      ? {
+          tableTennisMatches: (
+            obj.tableTennisMatches as MatchItem['tableTennisMatches']
+          )!.slice(0, 10),
+        }
+      : {}),
+    ...(Array.isArray(obj.futsalGoalScorers)
+      ? {
+          futsalGoalScorers: (
+            obj.futsalGoalScorers as MatchItem['futsalGoalScorers']
+          )!.slice(0, 50),
+        }
+      : {}),
     ...(typeof obj.isCustom === 'boolean' ? { isCustom: obj.isCustom } : {}),
   };
 }
 
-function normalizeDataset(raw: unknown): AdminDataset {
+function sanitizeResultPayload(raw: unknown): MatchResultPayload | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const allowedStatuses: MatchItem['status'][] = [
+    'Selesai',
+    'Sedang Berlangsung',
+    'Segera',
+  ];
+  const status = allowedStatuses.includes(obj.status as MatchItem['status'])
+    ? (obj.status as MatchItem['status'])
+    : 'Selesai';
+  const winner =
+    typeof obj.winner === 'string' && obj.winner.trim()
+      ? obj.winner.trim().slice(0, 40)
+      : undefined;
+
+  return {
+    status,
+    scoreA: clampScore(obj.scoreA),
+    scoreB: clampScore(obj.scoreB),
+    ...(winner ? { winner } : {}),
+    ...(Array.isArray(obj.sets)
+      ? { sets: (obj.sets as MatchResultPayload['sets'])!.slice(0, 10) }
+      : {}),
+    ...(Array.isArray(obj.badmintonDoubles)
+      ? {
+          badmintonDoubles: (
+            obj.badmintonDoubles as MatchResultPayload['badmintonDoubles']
+          )!.slice(0, 5),
+        }
+      : {}),
+    ...(Array.isArray(obj.tableTennisMatches)
+      ? {
+          tableTennisMatches: (
+            obj.tableTennisMatches as MatchResultPayload['tableTennisMatches']
+          )!.slice(0, 10),
+        }
+      : {}),
+    ...(Array.isArray(obj.futsalGoalScorers)
+      ? {
+          futsalGoalScorers: (
+            obj.futsalGoalScorers as MatchResultPayload['futsalGoalScorers']
+          )!.slice(0, 50),
+        }
+      : {}),
+  };
+}
+
+function normalizeDataset(raw: unknown): MatchesAdminDataset {
   const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
 
   const customMatches = Array.isArray(obj.customMatches)
@@ -129,29 +212,9 @@ function normalizeDataset(raw: unknown): AdminDataset {
       obj.resultOverrides as Record<string, unknown>
     )) {
       const cleanKey = sanitizeId(key);
-      if (cleanKey && val && typeof val === 'object') {
-        resultOverrides[cleanKey] = val as MatchResultPayload;
-      }
-    }
-  }
-
-  const galleryCustomItems = Array.isArray(obj.galleryCustomItems)
-    ? obj.galleryCustomItems
-        .map(sanitizeGalleryItem)
-        .filter((g): g is GalleryItem => g !== null)
-    : [];
-
-  const galleryDefaultOverrides: Record<string, GalleryItem> = {};
-  if (obj.galleryDefaultOverrides && typeof obj.galleryDefaultOverrides === 'object') {
-    for (const [key, val] of Object.entries(
-      obj.galleryDefaultOverrides as Record<string, unknown>
-    )) {
-      const sanitized = sanitizeGalleryItem(val);
-      if (sanitized) {
-        galleryDefaultOverrides[sanitizeId(key) || sanitized.id] = {
-          ...sanitized,
-          isCustom: false,
-        };
+      const sanitized = sanitizeResultPayload(val);
+      if (cleanKey && sanitized) {
+        resultOverrides[cleanKey] = sanitized;
       }
     }
   }
@@ -165,55 +228,150 @@ function normalizeDataset(raw: unknown): AdminDataset {
     customMatches,
     defaultMatchOverrides,
     resultOverrides,
-    galleryCustomItems,
-    galleryDefaultOverrides,
   };
 }
 
-async function readDatasetFromFile(filePath: string): Promise<AdminDataset | null> {
-  try {
-    const raw = await fs.readFile(filePath, 'utf-8');
-    return normalizeDataset(JSON.parse(raw));
-  } catch {
-    return null;
+async function readLocalFallbackDataset(): Promise<MatchesAdminDataset> {
+  for (const filePath of [TMP_ADMIN_DATA_PATH, REPO_SEED_PATH]) {
+    try {
+      const raw = await fs.readFile(filePath, 'utf-8');
+      return normalizeDataset(JSON.parse(raw));
+    } catch {
+      // Try next fallback
+    }
   }
+  return normalizeDataset(seedDataJson);
 }
 
-async function readDataset(): Promise<AdminDataset> {
-  if (memoryDataset) {
+async function writeLocalFallbackDataset(dataset: MatchesAdminDataset): Promise<void> {
+  const serialized = JSON.stringify(dataset, null, 2);
+  await Promise.allSettled([
+    fs.writeFile(TMP_ADMIN_DATA_PATH, serialized, 'utf-8'),
+  ]);
+}
+
+async function loadFromFirestore(): Promise<MatchesAdminDataset> {
+  const [matchDocs, resultDocs] = await Promise.all([
+    firestoreQueryCollection('custom_matches', 500),
+    firestoreQueryCollection('match_results', 500),
+  ]);
+
+  const customMatches: MatchItem[] = [];
+  const defaultMatchOverrides: Record<string, MatchItem> = {};
+  const resultOverrides: Record<string, MatchResultPayload> = {};
+
+  for (const doc of matchDocs) {
+    const sanitized = sanitizeMatchItem({ ...doc.data, id: doc.data.id || doc.id });
+    if (!sanitized) continue;
+    if (sanitized.isCustom === false) {
+      defaultMatchOverrides[sanitized.id] = { ...sanitized, isCustom: false };
+    } else {
+      customMatches.push({ ...sanitized, isCustom: true });
+    }
+  }
+
+  for (const doc of resultDocs) {
+    const cleanId = sanitizeId(doc.data.matchId || doc.id);
+    const sanitized = sanitizeResultPayload(doc.data);
+    if (cleanId && sanitized) {
+      resultOverrides[cleanId] = sanitized;
+    }
+  }
+
+  return {
+    version: 1,
+    updatedAt: new Date().toISOString(),
+    customMatches,
+    defaultMatchOverrides,
+    resultOverrides,
+  };
+}
+
+async function getDataset(forceRefresh = false): Promise<MatchesAdminDataset> {
+  const now = Date.now();
+  if (
+    memoryDataset &&
+    !forceRefresh &&
+    now - lastFirestoreSyncAt < FIRESTORE_CACHE_TTL_MS
+  ) {
     return memoryDataset;
   }
 
-  const fromTmp = await readDatasetFromFile(TMP_ADMIN_DATA_PATH);
-  if (fromTmp) {
-    memoryDataset = fromTmp;
-    return fromTmp;
+  try {
+    const fresh = await loadFromFirestore();
+    memoryDataset = fresh;
+    lastFirestoreSyncAt = now;
+    void writeLocalFallbackDataset(fresh);
+    return fresh;
+  } catch (err) {
+    console.error('Firestore read fallback triggered for admin-data:', err);
+    if (memoryDataset) return memoryDataset;
+    const fallback = await readLocalFallbackDataset();
+    memoryDataset = fallback;
+    return fallback;
   }
-
-  const fromRepo = await readDatasetFromFile(REPO_SEED_PATH);
-  if (fromRepo) {
-    memoryDataset = fromRepo;
-    return fromRepo;
-  }
-
-  const bundled = normalizeDataset(seedDataJson);
-  memoryDataset = bundled;
-  return bundled;
 }
 
-async function writeDataset(next: AdminDataset): Promise<void> {
-  const normalized: AdminDataset = {
-    ...next,
-    version: 1,
-    updatedAt: new Date().toISOString(),
+async function persistMatchToFirestore(match: MatchItem): Promise<void> {
+  const existing = await firestoreGetDocument('custom_matches', match.id);
+  const payload: Record<string, unknown> = {
+    id: match.id,
+    sport: match.sport,
+    category: match.category,
+    round: match.round,
+    teamA: match.teamA,
+    teamB: match.teamB,
+    date: match.date,
+    time: match.time,
+    venue: match.venue,
+    status: match.status,
+    ...(match.winner ? { winner: match.winner } : {}),
+    ...(match.sets ? { sets: match.sets } : {}),
+    ...(match.badmintonDoubles ? { badmintonDoubles: match.badmintonDoubles } : {}),
+    ...(match.tableTennisMatches
+      ? { tableTennisMatches: match.tableTennisMatches }
+      : {}),
+    ...(match.futsalGoalScorers ? { futsalGoalScorers: match.futsalGoalScorers } : {}),
   };
-  memoryDataset = normalized;
 
-  const serialized = JSON.stringify(normalized, null, 2);
-  await Promise.allSettled([
-    fs.writeFile(TMP_ADMIN_DATA_PATH, serialized, 'utf-8'),
-    fs.writeFile(REPO_SEED_PATH, serialized, 'utf-8'),
-  ]);
+  if (existing) {
+    if (typeof existing.isCustom === 'boolean') {
+      payload.isCustom = existing.isCustom;
+    }
+  } else {
+    payload.isCustom = Boolean(match.isCustom);
+  }
+
+  await firestoreUpsertDocument('custom_matches', match.id, payload, {
+    timestampFields: ['updatedAt'],
+  });
+}
+
+async function persistResultToFirestore(
+  matchId: string,
+  result: MatchResultPayload
+): Promise<void> {
+  const payload: Record<string, unknown> = {
+    matchId,
+    status: result.status,
+    scoreA: result.scoreA,
+    scoreB: result.scoreB,
+    ...(result.winner ? { winner: result.winner } : {}),
+    ...(result.sets ? { sets: result.sets } : {}),
+    ...(result.badmintonDoubles
+      ? { badmintonDoubles: result.badmintonDoubles }
+      : {}),
+    ...(result.tableTennisMatches
+      ? { tableTennisMatches: result.tableTennisMatches }
+      : {}),
+    ...(result.futsalGoalScorers
+      ? { futsalGoalScorers: result.futsalGoalScorers }
+      : {}),
+  };
+
+  await firestoreUpsertDocument('match_results', matchId, payload, {
+    timestampFields: ['updatedAt'],
+  });
 }
 
 type AdminMutationBody =
@@ -221,22 +379,11 @@ type AdminMutationBody =
   | { action: 'updateMatchSchedule'; match: MatchItem }
   | { action: 'removeCustomMatch'; matchId: string }
   | { action: 'saveMatchResult'; matchId: string; result: MatchResultPayload }
-  | { action: 'removeMatchResult'; matchId: string }
-  | { action: 'saveGalleryItems'; items: GalleryItem[] }
-  | {
-      action: 'updateGalleryItem';
-      item: GalleryItem;
-      patch: {
-        title: string;
-        category: GalleryItem['category'];
-        caption: string;
-        date: string;
-      };
-    }
-  | { action: 'removeGalleryItem'; itemId: string };
+  | { action: 'removeMatchResult'; matchId: string };
 
-export async function GET() {
-  const dataset = await readDataset();
+export async function GET(req: NextRequest) {
+  const forceRefresh = req.nextUrl.searchParams.get('refresh') === '1';
+  const dataset = await getDataset(forceRefresh);
   return NextResponse.json(
     { dataset },
     {
@@ -252,182 +399,169 @@ export async function POST(req: NextRequest) {
   try {
     body = (await req.json()) as AdminMutationBody;
   } catch {
-    return NextResponse.json({ error: 'Payload permintaan tidak valid.' }, { status: 400 });
+    return NextResponse.json(
+      { error: 'Payload permintaan tidak valid.' },
+      { status: 400 }
+    );
   }
 
   if (!body || typeof body !== 'object' || !('action' in body)) {
-    return NextResponse.json({ error: 'Aksi perubahan data tidak valid.' }, { status: 400 });
+    return NextResponse.json(
+      { error: 'Aksi perubahan data tidak valid.' },
+      { status: 400 }
+    );
   }
 
-  const current = await readDataset();
-  let next: AdminDataset = current;
+  const current = await getDataset(false);
+  let next: MatchesAdminDataset = current;
 
-  switch (body.action) {
-    case 'saveCustomMatch': {
-      const sanitized = sanitizeMatchItem(body.match);
-      if (!sanitized) {
-        return NextResponse.json({ error: 'Data jadwal tidak valid.' }, { status: 400 });
-      }
-      const filtered = current.customMatches.filter((m) => m.id !== sanitized.id);
-      next = {
-        ...current,
-        customMatches: [...filtered, { ...sanitized, isCustom: true }],
-      };
-      break;
-    }
-
-    case 'updateMatchSchedule': {
-      const sanitized = sanitizeMatchItem(body.match);
-      if (!sanitized) {
-        return NextResponse.json({ error: 'Data pembaruan jadwal tidak valid.' }, { status: 400 });
-      }
-      let nextCustomMatches = current.customMatches;
-      const nextDefaultOverrides = { ...current.defaultMatchOverrides };
-
-      if (sanitized.isCustom) {
-        const exists = current.customMatches.some((m) => m.id === sanitized.id);
-        nextCustomMatches = exists
-          ? current.customMatches.map((m) => (m.id === sanitized.id ? sanitized : m))
-          : [...current.customMatches, sanitized];
-      } else {
-        nextDefaultOverrides[sanitized.id] = { ...sanitized, isCustom: false };
-      }
-
-      const nextResultOverrides = { ...current.resultOverrides };
-      if (nextResultOverrides[sanitized.id]) {
-        nextResultOverrides[sanitized.id] = {
-          ...nextResultOverrides[sanitized.id],
-          status: sanitized.status,
-        };
-      }
-
-      next = {
-        ...current,
-        customMatches: nextCustomMatches,
-        defaultMatchOverrides: nextDefaultOverrides,
-        resultOverrides: nextResultOverrides,
-      };
-      break;
-    }
-
-    case 'removeCustomMatch': {
-      const cleanId = sanitizeId(body.matchId);
-      if (!cleanId) {
-        return NextResponse.json({ error: 'ID jadwal tidak valid.' }, { status: 400 });
-      }
-      const nextResultOverrides = { ...current.resultOverrides };
-      delete nextResultOverrides[cleanId];
-      next = {
-        ...current,
-        customMatches: current.customMatches.filter((m) => m.id !== cleanId),
-        resultOverrides: nextResultOverrides,
-      };
-      break;
-    }
-
-    case 'saveMatchResult': {
-      const cleanId = sanitizeId(body.matchId);
-      if (!cleanId || !body.result || typeof body.result !== 'object') {
-        return NextResponse.json({ error: 'Data hasil pertandingan tidak valid.' }, { status: 400 });
-      }
-      next = {
-        ...current,
-        resultOverrides: {
-          ...current.resultOverrides,
-          [cleanId]: body.result,
-        },
-      };
-      break;
-    }
-
-    case 'removeMatchResult': {
-      const cleanId = sanitizeId(body.matchId);
-      if (!cleanId) {
-        return NextResponse.json({ error: 'ID pertandingan tidak valid.' }, { status: 400 });
-      }
-      const nextResults = { ...current.resultOverrides };
-      delete nextResults[cleanId];
-      next = {
-        ...current,
-        resultOverrides: nextResults,
-      };
-      break;
-    }
-
-    case 'saveGalleryItems': {
-      if (!Array.isArray(body.items) || body.items.length === 0) {
-        return NextResponse.json({ error: 'Daftar foto galeri tidak boleh kosong.' }, { status: 400 });
-      }
-      const validItems = body.items
-        .map((item) => sanitizeGalleryItem({ ...item, isCustom: true }))
-        .filter((item): item is GalleryItem => item !== null);
-
-      if (validItems.length === 0) {
-        return NextResponse.json({ error: 'Data foto galeri tidak valid.' }, { status: 400 });
-      }
-
-      const newIds = new Set(validItems.map((g) => g.id));
-      next = {
-        ...current,
-        galleryCustomItems: [
-          ...validItems,
-          ...current.galleryCustomItems.filter((g) => !newIds.has(g.id)),
-        ],
-      };
-      break;
-    }
-
-    case 'updateGalleryItem': {
-      const baseItem = sanitizeGalleryItem(body.item);
-      if (!baseItem || !body.patch || typeof body.patch !== 'object') {
-        return NextResponse.json({ error: 'Data edit foto tidak valid.' }, { status: 400 });
-      }
-      const updatedItem: GalleryItem = {
-        ...baseItem,
-        title: String(body.patch.title || '').trim().slice(0, 160) || baseItem.title,
-        category: body.patch.category || baseItem.category,
-        caption: String(body.patch.caption || '').trim().slice(0, 500),
-        date: String(body.patch.date || '').trim().slice(0, 80) || baseItem.date,
-      };
-
-      if (baseItem.isCustom) {
-        const exists = current.galleryCustomItems.some((g) => g.id === updatedItem.id);
+  try {
+    switch (body.action) {
+      case 'saveCustomMatch': {
+        const sanitized = sanitizeMatchItem({ ...body.match, isCustom: true });
+        if (!sanitized) {
+          return NextResponse.json(
+            { error: 'Data jadwal tidak valid.' },
+            { status: 400 }
+          );
+        }
+        await persistMatchToFirestore(sanitized);
+        const filtered = current.customMatches.filter((m) => m.id !== sanitized.id);
         next = {
           ...current,
-          galleryCustomItems: exists
-            ? current.galleryCustomItems.map((g) =>
-                g.id === updatedItem.id ? updatedItem : g
-              )
-            : [{ ...updatedItem, isCustom: true }, ...current.galleryCustomItems],
+          updatedAt: new Date().toISOString(),
+          customMatches: [...filtered, sanitized],
         };
-      } else {
+        break;
+      }
+
+      case 'updateMatchSchedule': {
+        const sanitized = sanitizeMatchItem(body.match);
+        if (!sanitized) {
+          return NextResponse.json(
+            { error: 'Data pembaruan jadwal tidak valid.' },
+            { status: 400 }
+          );
+        }
+        await persistMatchToFirestore(sanitized);
+
+        let nextCustomMatches = current.customMatches;
+        const nextDefaultOverrides = { ...current.defaultMatchOverrides };
+
+        if (sanitized.isCustom) {
+          const exists = current.customMatches.some((m) => m.id === sanitized.id);
+          nextCustomMatches = exists
+            ? current.customMatches.map((m) => (m.id === sanitized.id ? sanitized : m))
+            : [...current.customMatches, sanitized];
+        } else {
+          nextDefaultOverrides[sanitized.id] = { ...sanitized, isCustom: false };
+        }
+
+        const nextResultOverrides = { ...current.resultOverrides };
+        if (nextResultOverrides[sanitized.id]) {
+          const syncedResult: MatchResultPayload = {
+            ...nextResultOverrides[sanitized.id],
+            status: sanitized.status,
+          };
+          await persistResultToFirestore(sanitized.id, syncedResult);
+          nextResultOverrides[sanitized.id] = syncedResult;
+        }
+
         next = {
           ...current,
-          galleryDefaultOverrides: {
-            ...current.galleryDefaultOverrides,
-            [updatedItem.id]: { ...updatedItem, isCustom: false },
+          updatedAt: new Date().toISOString(),
+          customMatches: nextCustomMatches,
+          defaultMatchOverrides: nextDefaultOverrides,
+          resultOverrides: nextResultOverrides,
+        };
+        break;
+      }
+
+      case 'removeCustomMatch': {
+        const cleanId = sanitizeId(body.matchId);
+        if (!cleanId) {
+          return NextResponse.json(
+            { error: 'ID jadwal tidak valid.' },
+            { status: 400 }
+          );
+        }
+        await Promise.all([
+          firestoreDeleteDocument('custom_matches', cleanId),
+          firestoreDeleteDocument('match_results', cleanId),
+        ]);
+        const nextResultOverrides = { ...current.resultOverrides };
+        delete nextResultOverrides[cleanId];
+        next = {
+          ...current,
+          updatedAt: new Date().toISOString(),
+          customMatches: current.customMatches.filter((m) => m.id !== cleanId),
+          resultOverrides: nextResultOverrides,
+        };
+        break;
+      }
+
+      case 'saveMatchResult': {
+        const cleanId = sanitizeId(body.matchId);
+        const sanitizedResult = sanitizeResultPayload(body.result);
+        if (!cleanId || !sanitizedResult) {
+          return NextResponse.json(
+            { error: 'Data hasil pertandingan tidak valid.' },
+            { status: 400 }
+          );
+        }
+        await persistResultToFirestore(cleanId, sanitizedResult);
+        next = {
+          ...current,
+          updatedAt: new Date().toISOString(),
+          resultOverrides: {
+            ...current.resultOverrides,
+            [cleanId]: sanitizedResult,
           },
         };
+        break;
       }
-      break;
-    }
 
-    case 'removeGalleryItem': {
-      const cleanId = sanitizeId(body.itemId);
-      if (!cleanId) {
-        return NextResponse.json({ error: 'ID foto tidak valid.' }, { status: 400 });
+      case 'removeMatchResult': {
+        const cleanId = sanitizeId(body.matchId);
+        if (!cleanId) {
+          return NextResponse.json(
+            { error: 'ID pertandingan tidak valid.' },
+            { status: 400 }
+          );
+        }
+        await firestoreDeleteDocument('match_results', cleanId);
+        const nextResults = { ...current.resultOverrides };
+        delete nextResults[cleanId];
+        next = {
+          ...current,
+          updatedAt: new Date().toISOString(),
+          resultOverrides: nextResults,
+        };
+        break;
       }
-      next = {
-        ...current,
-        galleryCustomItems: current.galleryCustomItems.filter((g) => g.id !== cleanId),
-      };
-      break;
-    }
 
-    default:
-      return NextResponse.json({ error: 'Aksi tidak dikenal.' }, { status: 400 });
+      default:
+        return NextResponse.json(
+          { error: 'Aksi tidak dikenal.' },
+          { status: 400 }
+        );
+    }
+  } catch (err) {
+    console.error('Failed to persist admin-data mutation to Firestore:', err);
+    return NextResponse.json(
+      {
+        error:
+          err instanceof Error
+            ? `Gagal menyimpan ke database: ${err.message}`
+            : 'Gagal menyimpan data ke database.',
+      },
+      { status: 500 }
+    );
   }
 
-  await writeDataset(next);
-  return NextResponse.json({ ok: true, dataset: memoryDataset });
+  memoryDataset = next;
+  lastFirestoreSyncAt = Date.now();
+  void writeLocalFallbackDataset(next);
+
+  return NextResponse.json({ ok: true, dataset: next });
 }

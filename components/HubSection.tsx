@@ -15,6 +15,7 @@ import {
   Award,
   PlusCircle,
   CheckCircle2,
+  AlertCircle,
   Trash2,
   ClipboardEdit,
   Pencil,
@@ -600,6 +601,7 @@ export default function HubSection({
   const [selectedMatchForResult, setSelectedMatchForResult] = useState<string | undefined>(undefined);
   const [selectedMatchForEdit, setSelectedMatchForEdit] = useState<string | undefined>(undefined);
   const [successMessage, setSuccessMessage] = useState<string>('');
+  const [errorMessage, setErrorMessage] = useState<string>('');
 
   const isFormOpen = isAdmin && adminPanel === 'jadwal';
   const isEditFormOpen = isAdmin && adminPanel === 'edit-jadwal';
@@ -670,11 +672,15 @@ export default function HubSection({
       onRequestAdminLogin('jadwal');
       return;
     }
+    setErrorMessage('');
+    setSuccessMessage('');
     const result = await saveCustomMatch(newMatch);
     if (!result.syncedToCloud) {
-      if (result.errorMessage) {
-        setSuccessMessage(`Gagal menyimpan jadwal: ${result.errorMessage}`);
-      }
+      setErrorMessage(
+        result.errorMessage
+          ? `Gagal menyimpan jadwal: ${result.errorMessage}`
+          : 'Gagal menyimpan jadwal ke database.'
+      );
       return;
     }
     const nextDates = Array.from(new Set([...allMatches, newMatch].map((m) => m.date))).sort(
@@ -699,11 +705,15 @@ export default function HubSection({
       onRequestAdminLogin('edit-jadwal');
       return;
     }
+    setErrorMessage('');
+    setSuccessMessage('');
     const result = await updateMatchSchedule(updatedMatch);
     if (!result.syncedToCloud) {
-      if (result.errorMessage) {
-        setSuccessMessage(`Gagal memperbarui jadwal: ${result.errorMessage}`);
-      }
+      setErrorMessage(
+        result.errorMessage
+          ? `Gagal memperbarui jadwal: ${result.errorMessage}`
+          : 'Gagal memperbarui jadwal ke database.'
+      );
       return;
     }
     const nextDates = Array.from(
@@ -725,13 +735,19 @@ export default function HubSection({
       onRequestAdminLogin('jadwal');
       return;
     }
+    setErrorMessage('');
+    setSuccessMessage('');
     const res = await removeCustomMatch(match);
     if (res.syncedToCloud) {
       setSuccessMessage(
         `Jadwal ${match.sport} (${match.teamA.rw} vs ${match.teamB.rw}) berhasil dihapus.`
       );
-    } else if (res.errorMessage) {
-      setSuccessMessage(`Gagal menghapus jadwal: ${res.errorMessage}`);
+    } else {
+      setErrorMessage(
+        res.errorMessage
+          ? `Gagal menghapus jadwal: ${res.errorMessage}`
+          : 'Gagal menghapus jadwal dari database.'
+      );
     }
   };
 
@@ -742,11 +758,15 @@ export default function HubSection({
     }
     const targetMatch = allMatches.find((m) => m.id === matchId);
     if (!targetMatch) return;
+    setErrorMessage('');
+    setSuccessMessage('');
     const writeRes = await saveMatchResult(targetMatch, result);
     if (!writeRes.syncedToCloud) {
-      if (writeRes.errorMessage) {
-        setSuccessMessage(`Gagal menyimpan hasil: ${writeRes.errorMessage}`);
-      }
+      setErrorMessage(
+        writeRes.errorMessage
+          ? `Gagal menyimpan hasil: ${writeRes.errorMessage}`
+          : 'Gagal menyimpan hasil pertandingan ke database.'
+      );
       return;
     }
     setActiveTab('hasil');
@@ -764,11 +784,15 @@ export default function HubSection({
     }
     const targetMatch = allMatches.find((m) => m.id === matchId);
     if (!targetMatch) return;
+    setErrorMessage('');
+    setSuccessMessage('');
     const writeRes = await removeMatchResult(targetMatch);
     if (!writeRes.syncedToCloud) {
-      if (writeRes.errorMessage) {
-        setSuccessMessage(`Gagal mereset skor: ${writeRes.errorMessage}`);
-      }
+      setErrorMessage(
+        writeRes.errorMessage
+          ? `Gagal mereset skor: ${writeRes.errorMessage}`
+          : 'Gagal mereset skor di database.'
+      );
       return;
     }
     onAdminPanelChange('none');
@@ -1060,6 +1084,29 @@ export default function HubSection({
           {/* TAB 1 & TAB 2: JADWAL PERTANDINGAN / HASIL PERTANDINGAN */}
           {(activeTab === 'jadwal' || activeTab === 'hasil') && (
             <div>
+              {/* Error Feedback Banner */}
+              {errorMessage && (
+                <div
+                  role="alert"
+                  className="mb-6 p-4 rounded-2xl bg-rose-500/15 border border-rose-400/35 flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3">
+                    <AlertCircle className="w-5 h-5 text-rose-400 shrink-0" />
+                    <p className="text-xs sm:text-sm font-medium text-rose-100">
+                      {errorMessage}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setErrorMessage('')}
+                    aria-label="Tutup pesan error"
+                    className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg hover:bg-white/10 text-rose-200 transition-colors cursor-pointer shrink-0"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+
               {/* Success Feedback Banner */}
               {successMessage && (
                 <div className="mb-6 p-4 rounded-2xl bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-between gap-3">

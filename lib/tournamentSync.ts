@@ -157,7 +157,8 @@ export async function saveComment(
   const sanitized = sanitizeCommentDoc(comment);
 
   // Optimistic local update
-  const current = readCachedComments().filter((c) => c.id !== sanitized.id);
+  const prevCached = readCachedComments();
+  const current = prevCached.filter((c) => c.id !== sanitized.id);
   const nextLocal = [sanitized, ...current].sort((a, b) => b.createdAt - a.createdAt);
   writeCachedComments(nextLocal);
 
@@ -168,6 +169,7 @@ export async function saveComment(
       body: JSON.stringify(sanitized),
     });
     if (!res.ok) {
+      writeCachedComments(prevCached);
       const errJson = (await res.json().catch(() => ({}))) as { error?: string };
       return {
         syncedToCloud: false,
@@ -179,17 +181,19 @@ export async function saveComment(
     }
     return { syncedToCloud: true };
   } catch {
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new Event(COMMENTS_UPDATED_EVENT));
-    }
-    return { syncedToCloud: true };
+    writeCachedComments(prevCached);
+    return {
+      syncedToCloud: false,
+      errorMessage: 'Gagal terhubung ke server. Komentar belum tersimpan.',
+    };
   }
 }
 
 export async function removeComment(
   commentId: string
 ): Promise<CloudWriteResult> {
-  const current = readCachedComments().filter(
+  const prevCached = readCachedComments();
+  const current = prevCached.filter(
     (c) => c.id !== commentId && c.parentId !== commentId
   );
   writeCachedComments(current);
@@ -200,6 +204,7 @@ export async function removeComment(
       { method: 'DELETE' }
     );
     if (!res.ok) {
+      writeCachedComments(prevCached);
       const errJson = (await res.json().catch(() => ({}))) as { error?: string };
       return {
         syncedToCloud: false,
@@ -211,9 +216,10 @@ export async function removeComment(
     }
     return { syncedToCloud: true };
   } catch {
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new Event(COMMENTS_UPDATED_EVENT));
-    }
-    return { syncedToCloud: true };
+    writeCachedComments(prevCached);
+    return {
+      syncedToCloud: false,
+      errorMessage: 'Gagal terhubung ke server. Komentar gagal dihapus.',
+    };
   }
 }
