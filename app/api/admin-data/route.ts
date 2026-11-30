@@ -27,10 +27,40 @@ export interface MatchesAdminDataset {
 
 const TMP_ADMIN_DATA_PATH = path.join(os.tmpdir(), 'pordus2-matches-data.json');
 const REPO_SEED_PATH = path.join(process.cwd(), 'data', 'admin-data-seed.json');
-const FIRESTORE_CACHE_TTL_MS = 45 * 1000;
+const FIRESTORE_CACHE_TTL_MS = 5 * 60 * 1000;
 
-let memoryDataset: MatchesAdminDataset | null = null;
-let lastFirestoreSyncAt = 0;
+interface AdminDataGlobalState {
+  memoryDataset: MatchesAdminDataset | null;
+  lastFirestoreSyncAt: number;
+  mutationSeq: number;
+  writeQueue: Promise<void>;
+}
+
+const globalForAdminData = globalThis as typeof globalThis & {
+  __pordusAdminDataState?: AdminDataGlobalState;
+};
+
+function getAdminState(): AdminDataGlobalState {
+  if (!globalForAdminData.__pordusAdminDataState) {
+    globalForAdminData.__pordusAdminDataState = {
+      memoryDataset: null,
+      lastFirestoreSyncAt: 0,
+      mutationSeq: 0,
+      writeQueue: Promise.resolve(),
+    };
+  }
+  return globalForAdminData.__pordusAdminDataState;
+}
+
+function withAdminWriteLock<T>(task: () => Promise<T>): Promise<T> {
+  const state = getAdminState();
+  const next = state.writeQueue.then(task, task);
+  state.writeQueue = next.then(
+    () => undefined,
+    () => undefined
+  );
+  return next;
+}
 
 function sanitizeId(raw: unknown): string {
   return String(raw || '')
@@ -226,18 +256,25 @@ function normalizeDataset(raw: unknown): MatchesAdminDataset {
 
   return {
     version: typeof obj.version === 'number' ? obj.version : 1,
-    updatedAt:
-      typeof obj.updatedAt === 'string' && obj.updatedAt
-        ? obj.updatedAt
-        : new Date().toISOString(),
+    updatedAt: typeof obj.updatedAt === 'string' ? obj.updatedAt : '',
     customMatches,
     defaultMatchOverrides,
     resultOverrides,
   };
 }
 
+function scoreDatasetFreshness(ds: MatchesAdminDataset): number {
+  const ts = Date.parse(ds.updatedAt || '') || 0;
+  if (ts > 0) return ts;
+  return (
+    ds.customMatches.length +
+    Object.keys(ds.resultOverrides).length +
+    Object.keys(ds.defaultMatchOverrides).length
+  );
+}
+
 async function readLocalFallbackDataset(): Promise<MatchesAdminDataset> {
-  const candidates: MatchesAdminDataset[] = [];
+  const candidates: MatchesAdminDataset[] = [normalizeDataset(seedDataJson)];
   for (const filePath of [TMP_ADMIN_DATA_PATH, REPO_SEED_PATH]) {
     try {
       const raw = await fs.readFile(filePath, 'utf-8');
@@ -246,22 +283,29 @@ async function readLocalFallbackDataset(): Promise<MatchesAdminDataset> {
       // Try next fallback
     }
   }
-  if (candidates.length === 0) {
-    return normalizeDataset(seedDataJson);
-  }
-  candidates.sort((a, b) => {
-    const tsA = Date.parse(a.updatedAt || '') || 0;
-    const tsB = Date.parse(b.updatedAt || '') || 0;
-    return tsB - tsA;
-  });
+  candidates.sort((a, b) => scoreDatasetFreshness(b) - scoreDatasetFreshness(a));
   return candidates[0];
+}
+
+async function writeFileAtomic(filePath: string, content: string): Promise<void> {
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.${Math.random()
+    .toString(36)
+    .slice(2, 8)}.tmp`;
+  try {
+    await fs.mkdir(path.dirname(filePath), { recursive: true });
+    await fs.writeFile(tmpPath, content, 'utf-8');
+    await fs.rename(tmpPath, filePath);
+  } catch {
+    await fs.unlink(tmpPath).catch(() => undefined);
+    await fs.writeFile(filePath, content, 'utf-8');
+  }
 }
 
 async function writeLocalFallbackDataset(dataset: MatchesAdminDataset): Promise<void> {
   const serialized = JSON.stringify(dataset, null, 2);
   await Promise.allSettled([
-    fs.writeFile(TMP_ADMIN_DATA_PATH, serialized, 'utf-8'),
-    fs.writeFile(REPO_SEED_PATH, `${serialized}\n`, 'utf-8'),
+    writeFileAtomic(TMP_ADMIN_DATA_PATH, serialized),
+    writeFileAtomic(REPO_SEED_PATH, `${serialized}\n`),
   ]);
 }
 
@@ -307,39 +351,44 @@ async function loadFromFirestore(): Promise<MatchesAdminDataset> {
 }
 
 async function getDataset(forceRefresh = false): Promise<MatchesAdminDataset> {
+  const state = getAdminState();
   const now = Date.now();
   if (
-    memoryDataset &&
-    ((!forceRefresh && now - lastFirestoreSyncAt < FIRESTORE_CACHE_TTL_MS) ||
+    state.memoryDataset &&
+    ((!forceRefresh && now - state.lastFirestoreSyncAt < FIRESTORE_CACHE_TTL_MS) ||
       isFirestoreReadQuotaBackedOff())
   ) {
-    return memoryDataset;
+    return state.memoryDataset;
   }
 
   if (isFirestoreReadQuotaBackedOff()) {
     const fallback = await readLocalFallbackDataset();
-    memoryDataset = fallback;
-    lastFirestoreSyncAt = now;
+    state.memoryDataset = fallback;
+    state.lastFirestoreSyncAt = now;
     return fallback;
   }
 
+  const startSeq = state.mutationSeq;
   try {
     const fresh = await loadFromFirestore();
-    memoryDataset = fresh;
-    lastFirestoreSyncAt = now;
-    void writeLocalFallbackDataset(fresh);
+    if (state.mutationSeq !== startSeq && state.memoryDataset) {
+      return state.memoryDataset;
+    }
+    state.memoryDataset = fresh;
+    state.lastFirestoreSyncAt = now;
+    await writeLocalFallbackDataset(fresh);
     return fresh;
   } catch (err) {
     if (!(err instanceof FirestoreQuotaError)) {
       console.warn('Firestore read fallback triggered for admin-data:', err);
     }
-    if (memoryDataset) {
-      lastFirestoreSyncAt = now;
-      return memoryDataset;
+    if (state.memoryDataset) {
+      state.lastFirestoreSyncAt = now;
+      return state.memoryDataset;
     }
     const fallback = await readLocalFallbackDataset();
-    memoryDataset = fallback;
-    lastFirestoreSyncAt = now;
+    state.memoryDataset = fallback;
+    state.lastFirestoreSyncAt = now;
     return fallback;
   }
 }
@@ -367,8 +416,7 @@ async function persistMatchToFirestore(
     ...(match.futsalGoalScorers ? { futsalGoalScorers: match.futsalGoalScorers } : {}),
   };
 
-  const updateMaskPaths = [...Object.keys(updatePayload), 'updatedAt'];
-  const createPayload = {
+  const fullPayload = {
     id: match.id,
     ...updatePayload,
     isCustom: Boolean(match.isCustom),
@@ -376,7 +424,7 @@ async function persistMatchToFirestore(
 
   if (preferCreate) {
     try {
-      await firestoreUpsertDocument('custom_matches', match.id, createPayload, {
+      await firestoreUpsertDocument('custom_matches', match.id, fullPayload, {
         timestampFields: ['updatedAt'],
         mustNotExist: true,
       });
@@ -388,20 +436,16 @@ async function persistMatchToFirestore(
       ) {
         throw err;
       }
-      await firestoreUpsertDocument('custom_matches', match.id, updatePayload, {
+      await firestoreUpsertDocument('custom_matches', match.id, fullPayload, {
         timestampFields: ['updatedAt'],
-        updateMaskPaths,
-        mustExist: true,
       });
       return;
     }
   }
 
   try {
-    await firestoreUpsertDocument('custom_matches', match.id, updatePayload, {
+    await firestoreUpsertDocument('custom_matches', match.id, fullPayload, {
       timestampFields: ['updatedAt'],
-      updateMaskPaths,
-      mustExist: true,
     });
   } catch (err) {
     if (
@@ -410,7 +454,7 @@ async function persistMatchToFirestore(
     ) {
       throw err;
     }
-    await firestoreUpsertDocument('custom_matches', match.id, createPayload, {
+    await firestoreUpsertDocument('custom_matches', match.id, fullPayload, {
       timestampFields: ['updatedAt'],
       mustNotExist: true,
     });
@@ -482,181 +526,198 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const current = await getDataset(false);
-  let next: MatchesAdminDataset = current;
+  return withAdminWriteLock(async () => {
+    const state = getAdminState();
+    const current = await getDataset(false);
+    let next: MatchesAdminDataset = current;
 
-  try {
-    switch (body.action) {
-      case 'saveCustomMatch': {
-        const sanitized = sanitizeMatchItem({ ...body.match, isCustom: true });
-        if (!sanitized) {
-          return NextResponse.json(
-            { error: 'Data jadwal tidak valid.' },
-            { status: 400 }
-          );
-        }
-        await persistMatchToFirestore(sanitized, true);
-        const filtered = current.customMatches.filter((m) => m.id !== sanitized.id);
-        next = {
-          ...current,
-          updatedAt: new Date().toISOString(),
-          customMatches: [...filtered, sanitized],
-        };
-        break;
-      }
-
-      case 'updateMatchSchedule': {
-        const sanitized = sanitizeMatchItem(body.match);
-        if (!sanitized) {
-          return NextResponse.json(
-            { error: 'Data pembaruan jadwal tidak valid.' },
-            { status: 400 }
-          );
-        }
-        await persistMatchToFirestore(sanitized);
-
-        let nextCustomMatches = current.customMatches;
-        const nextDefaultOverrides = { ...current.defaultMatchOverrides };
-
-        if (sanitized.isCustom) {
-          const exists = current.customMatches.some((m) => m.id === sanitized.id);
-          nextCustomMatches = exists
-            ? current.customMatches.map((m) => (m.id === sanitized.id ? sanitized : m))
-            : [...current.customMatches, sanitized];
-        } else {
-          nextDefaultOverrides[sanitized.id] = { ...sanitized, isCustom: false };
-        }
-
-        const nextResultOverrides = { ...current.resultOverrides };
-        if (nextResultOverrides[sanitized.id]) {
-          const existingRes = nextResultOverrides[sanitized.id];
-          const validWinner =
-            existingRes.winner === sanitized.teamA.rw ||
-            existingRes.winner === sanitized.teamB.rw
-              ? existingRes.winner
-              : undefined;
-          let syncedBadminton = existingRes.badmintonDoubles;
-          if (
-            sanitized.sport === 'Bulu Tangkis' &&
-            Array.isArray(sanitized.badmintonDoubles) &&
-            Array.isArray(existingRes.badmintonDoubles)
-          ) {
-            syncedBadminton = existingRes.badmintonDoubles.map((partaiRes) => {
-              const schedPartai = sanitized.badmintonDoubles?.find(
-                (p) => p.partai === partaiRes.partai
-              );
-              return {
-                ...partaiRes,
-                pairA: schedPartai?.pairA ?? partaiRes.pairA ?? '',
-                pairB: schedPartai?.pairB ?? partaiRes.pairB ?? '',
-              };
-            });
+    try {
+      switch (body.action) {
+        case 'saveCustomMatch': {
+          const sanitized = sanitizeMatchItem({ ...body.match, isCustom: true });
+          if (!sanitized) {
+            return NextResponse.json(
+              { error: 'Data jadwal tidak valid.' },
+              { status: 400 }
+            );
           }
-          const syncedResult: MatchResultPayload = {
-            ...existingRes,
-            status: sanitized.status,
-            ...(validWinner ? { winner: validWinner } : { winner: undefined }),
-            ...(syncedBadminton ? { badmintonDoubles: syncedBadminton } : {}),
+          await persistMatchToFirestore(sanitized, true);
+          const filtered = current.customMatches.filter((m) => m.id !== sanitized.id);
+          next = {
+            ...current,
+            updatedAt: new Date().toISOString(),
+            customMatches: [...filtered, sanitized],
           };
-          await persistResultToFirestore(sanitized.id, syncedResult);
-          nextResultOverrides[sanitized.id] = syncedResult;
+          break;
         }
 
-        next = {
-          ...current,
-          updatedAt: new Date().toISOString(),
-          customMatches: nextCustomMatches,
-          defaultMatchOverrides: nextDefaultOverrides,
-          resultOverrides: nextResultOverrides,
-        };
-        break;
-      }
+        case 'updateMatchSchedule': {
+          const sanitized = sanitizeMatchItem(body.match);
+          if (!sanitized) {
+            return NextResponse.json(
+              { error: 'Data pembaruan jadwal tidak valid.' },
+              { status: 400 }
+            );
+          }
+          await persistMatchToFirestore(sanitized);
 
-      case 'removeCustomMatch': {
-        const cleanId = sanitizeId(body.matchId);
-        if (!cleanId) {
+          let nextCustomMatches = current.customMatches;
+          const nextDefaultOverrides = { ...current.defaultMatchOverrides };
+
+          if (sanitized.isCustom) {
+            const exists = current.customMatches.some((m) => m.id === sanitized.id);
+            nextCustomMatches = exists
+              ? current.customMatches.map((m) => (m.id === sanitized.id ? sanitized : m))
+              : [...current.customMatches, sanitized];
+          } else {
+            nextDefaultOverrides[sanitized.id] = { ...sanitized, isCustom: false };
+          }
+
+          const nextResultOverrides = { ...current.resultOverrides };
+          if (nextResultOverrides[sanitized.id]) {
+            const existingRes = nextResultOverrides[sanitized.id];
+            const validWinner =
+              existingRes.winner === sanitized.teamA.rw ||
+              existingRes.winner === sanitized.teamB.rw
+                ? existingRes.winner
+                : undefined;
+            let syncedBadminton =
+              sanitized.sport === 'Bulu Tangkis' ? existingRes.badmintonDoubles : undefined;
+            if (
+              sanitized.sport === 'Bulu Tangkis' &&
+              Array.isArray(sanitized.badmintonDoubles) &&
+              Array.isArray(existingRes.badmintonDoubles)
+            ) {
+              syncedBadminton = existingRes.badmintonDoubles.map((partaiRes) => {
+                const schedPartai = sanitized.badmintonDoubles?.find(
+                  (p) => p.partai === partaiRes.partai
+                );
+                return {
+                  ...partaiRes,
+                  pairA: schedPartai?.pairA ?? partaiRes.pairA ?? '',
+                  pairB: schedPartai?.pairB ?? partaiRes.pairB ?? '',
+                };
+              });
+            }
+            const syncedResult: MatchResultPayload = {
+              status: sanitized.status,
+              scoreA: existingRes.scoreA,
+              scoreB: existingRes.scoreB,
+              ...(validWinner ? { winner: validWinner } : {}),
+              ...(sanitized.sport === 'Bola Voli' && existingRes.sets
+                ? { sets: existingRes.sets }
+                : {}),
+              ...(sanitized.sport === 'Bulu Tangkis' && syncedBadminton
+                ? { badmintonDoubles: syncedBadminton }
+                : {}),
+              ...(sanitized.sport === 'Tenis Meja' && existingRes.tableTennisMatches
+                ? { tableTennisMatches: existingRes.tableTennisMatches }
+                : {}),
+              ...(sanitized.sport === 'Futsal Anak' && existingRes.futsalGoalScorers
+                ? { futsalGoalScorers: existingRes.futsalGoalScorers }
+                : {}),
+            };
+            await persistResultToFirestore(sanitized.id, syncedResult);
+            nextResultOverrides[sanitized.id] = syncedResult;
+          }
+
+          next = {
+            ...current,
+            updatedAt: new Date().toISOString(),
+            customMatches: nextCustomMatches,
+            defaultMatchOverrides: nextDefaultOverrides,
+            resultOverrides: nextResultOverrides,
+          };
+          break;
+        }
+
+        case 'removeCustomMatch': {
+          const cleanId = sanitizeId(body.matchId);
+          if (!cleanId) {
+            return NextResponse.json(
+              { error: 'ID jadwal tidak valid.' },
+              { status: 400 }
+            );
+          }
+          await Promise.all([
+            firestoreDeleteDocument('custom_matches', cleanId),
+            firestoreDeleteDocument('match_results', cleanId),
+          ]);
+          const nextResultOverrides = { ...current.resultOverrides };
+          delete nextResultOverrides[cleanId];
+          next = {
+            ...current,
+            updatedAt: new Date().toISOString(),
+            customMatches: current.customMatches.filter((m) => m.id !== cleanId),
+            resultOverrides: nextResultOverrides,
+          };
+          break;
+        }
+
+        case 'saveMatchResult': {
+          const cleanId = sanitizeId(body.matchId);
+          const sanitizedResult = sanitizeResultPayload(body.result);
+          if (!cleanId || !sanitizedResult) {
+            return NextResponse.json(
+              { error: 'Data hasil pertandingan tidak valid.' },
+              { status: 400 }
+            );
+          }
+          await persistResultToFirestore(cleanId, sanitizedResult);
+          next = {
+            ...current,
+            updatedAt: new Date().toISOString(),
+            resultOverrides: {
+              ...current.resultOverrides,
+              [cleanId]: sanitizedResult,
+            },
+          };
+          break;
+        }
+
+        case 'removeMatchResult': {
+          const cleanId = sanitizeId(body.matchId);
+          if (!cleanId) {
+            return NextResponse.json(
+              { error: 'ID pertandingan tidak valid.' },
+              { status: 400 }
+            );
+          }
+          await firestoreDeleteDocument('match_results', cleanId);
+          const nextResults = { ...current.resultOverrides };
+          delete nextResults[cleanId];
+          next = {
+            ...current,
+            updatedAt: new Date().toISOString(),
+            resultOverrides: nextResults,
+          };
+          break;
+        }
+
+        default:
           return NextResponse.json(
-            { error: 'ID jadwal tidak valid.' },
+            { error: 'Aksi tidak dikenal.' },
             { status: 400 }
           );
-        }
-        await Promise.all([
-          firestoreDeleteDocument('custom_matches', cleanId),
-          firestoreDeleteDocument('match_results', cleanId),
-        ]);
-        const nextResultOverrides = { ...current.resultOverrides };
-        delete nextResultOverrides[cleanId];
-        next = {
-          ...current,
-          updatedAt: new Date().toISOString(),
-          customMatches: current.customMatches.filter((m) => m.id !== cleanId),
-          resultOverrides: nextResultOverrides,
-        };
-        break;
       }
-
-      case 'saveMatchResult': {
-        const cleanId = sanitizeId(body.matchId);
-        const sanitizedResult = sanitizeResultPayload(body.result);
-        if (!cleanId || !sanitizedResult) {
-          return NextResponse.json(
-            { error: 'Data hasil pertandingan tidak valid.' },
-            { status: 400 }
-          );
-        }
-        await persistResultToFirestore(cleanId, sanitizedResult);
-        next = {
-          ...current,
-          updatedAt: new Date().toISOString(),
-          resultOverrides: {
-            ...current.resultOverrides,
-            [cleanId]: sanitizedResult,
-          },
-        };
-        break;
-      }
-
-      case 'removeMatchResult': {
-        const cleanId = sanitizeId(body.matchId);
-        if (!cleanId) {
-          return NextResponse.json(
-            { error: 'ID pertandingan tidak valid.' },
-            { status: 400 }
-          );
-        }
-        await firestoreDeleteDocument('match_results', cleanId);
-        const nextResults = { ...current.resultOverrides };
-        delete nextResults[cleanId];
-        next = {
-          ...current,
-          updatedAt: new Date().toISOString(),
-          resultOverrides: nextResults,
-        };
-        break;
-      }
-
-      default:
-        return NextResponse.json(
-          { error: 'Aksi tidak dikenal.' },
-          { status: 400 }
-        );
+    } catch (err) {
+      console.error('Failed to persist admin-data mutation to Firestore:', err);
+      return NextResponse.json(
+        {
+          error:
+            err instanceof Error
+              ? `Gagal menyimpan ke database: ${err.message}`
+              : 'Gagal menyimpan data ke database.',
+        },
+        { status: 500 }
+      );
     }
-  } catch (err) {
-    console.error('Failed to persist admin-data mutation to Firestore:', err);
-    return NextResponse.json(
-      {
-        error:
-          err instanceof Error
-            ? `Gagal menyimpan ke database: ${err.message}`
-            : 'Gagal menyimpan data ke database.',
-      },
-      { status: 500 }
-    );
-  }
 
-  memoryDataset = next;
-  lastFirestoreSyncAt = Date.now();
-  void writeLocalFallbackDataset(next);
+    state.mutationSeq += 1;
+    state.memoryDataset = next;
+    state.lastFirestoreSyncAt = Date.now();
+    await writeLocalFallbackDataset(next);
 
-  return NextResponse.json({ ok: true, dataset: next });
+    return NextResponse.json({ ok: true, dataset: next });
+  });
 }

@@ -210,19 +210,14 @@ export default function CommentSection({ isAdmin }: CommentSectionProps) {
     if (!isAdmin) return;
     setDeletingId(commentId);
     setModerationNotice(null);
-    const childReplies = repliesByParent.get(commentId) ?? [];
-    const results = await Promise.all([
-      removeComment(commentId),
-      ...childReplies.map((r) => removeComment(r.id)),
-    ]);
+    const result = await removeComment(commentId);
     setDeletingId(null);
     setConfirmDeleteId(null);
 
-    const failed = results.find((r) => !r.syncedToCloud);
-    if (failed) {
+    if (!result.syncedToCloud) {
       setModerationNotice({
         type: 'error',
-        text: failed.errorMessage || 'Gagal menghapus komentar. Periksa koneksi Anda.',
+        text: result.errorMessage || 'Gagal menghapus komentar. Periksa koneksi Anda.',
       });
       return;
     }

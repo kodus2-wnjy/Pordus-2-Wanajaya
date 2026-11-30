@@ -22,10 +22,40 @@ export interface GalleryDataset {
 
 const TMP_GALLERY_DATA_PATH = path.join(os.tmpdir(), 'pordus2-gallery-data.json');
 const REPO_GALLERY_SEED_PATH = path.join(process.cwd(), 'data', 'gallery-data-seed.json');
-const FIRESTORE_CACHE_TTL_MS = 5 * 60 * 1000;
+const FIRESTORE_CACHE_TTL_MS = 10 * 60 * 1000;
 
-let memoryGallery: GalleryDataset | null = null;
-let lastFirestoreSyncAt = 0;
+interface GalleryGlobalState {
+  memoryGallery: GalleryDataset | null;
+  lastFirestoreSyncAt: number;
+  mutationSeq: number;
+  writeQueue: Promise<void>;
+}
+
+const globalForGalleryData = globalThis as typeof globalThis & {
+  __pordusGalleryDataState?: GalleryGlobalState;
+};
+
+function getGalleryState(): GalleryGlobalState {
+  if (!globalForGalleryData.__pordusGalleryDataState) {
+    globalForGalleryData.__pordusGalleryDataState = {
+      memoryGallery: null,
+      lastFirestoreSyncAt: 0,
+      mutationSeq: 0,
+      writeQueue: Promise.resolve(),
+    };
+  }
+  return globalForGalleryData.__pordusGalleryDataState;
+}
+
+function withGalleryWriteLock<T>(task: () => Promise<T>): Promise<T> {
+  const state = getGalleryState();
+  const next = state.writeQueue.then(task, task);
+  state.writeQueue = next.then(
+    () => undefined,
+    () => undefined
+  );
+  return next;
+}
 
 function sanitizeId(raw: unknown): string {
   return String(raw || '')
@@ -97,8 +127,14 @@ function normalizeGalleryDataset(raw: unknown): GalleryDataset {
   };
 }
 
+function scoreGalleryFreshness(ds: GalleryDataset): number {
+  const ts = Date.parse(ds.updatedAt || '') || 0;
+  if (ts > 0) return ts;
+  return ds.galleryCustomItems.length + Object.keys(ds.galleryDefaultOverrides).length;
+}
+
 async function readLocalFallbackGallery(): Promise<GalleryDataset> {
-  const candidates: GalleryDataset[] = [];
+  const candidates: GalleryDataset[] = [normalizeGalleryDataset(gallerySeedJson)];
   for (const filePath of [TMP_GALLERY_DATA_PATH, REPO_GALLERY_SEED_PATH]) {
     try {
       const raw = await fs.readFile(filePath, 'utf-8');
@@ -107,22 +143,29 @@ async function readLocalFallbackGallery(): Promise<GalleryDataset> {
       // Try next fallback
     }
   }
-  if (candidates.length === 0) {
-    return normalizeGalleryDataset(gallerySeedJson);
-  }
-  candidates.sort((a, b) => {
-    const tsA = Date.parse(a.updatedAt || '') || 0;
-    const tsB = Date.parse(b.updatedAt || '') || 0;
-    return tsB - tsA;
-  });
+  candidates.sort((a, b) => scoreGalleryFreshness(b) - scoreGalleryFreshness(a));
   return candidates[0];
+}
+
+async function writeFileAtomic(filePath: string, content: string): Promise<void> {
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.${Math.random()
+    .toString(36)
+    .slice(2, 8)}.tmp`;
+  try {
+    await fs.mkdir(path.dirname(filePath), { recursive: true });
+    await fs.writeFile(tmpPath, content, 'utf-8');
+    await fs.rename(tmpPath, filePath);
+  } catch {
+    await fs.unlink(tmpPath).catch(() => undefined);
+    await fs.writeFile(filePath, content, 'utf-8');
+  }
 }
 
 async function writeLocalFallbackGallery(data: GalleryDataset): Promise<void> {
   const serialized = JSON.stringify(data);
   await Promise.allSettled([
-    fs.writeFile(TMP_GALLERY_DATA_PATH, serialized, 'utf-8'),
-    fs.writeFile(REPO_GALLERY_SEED_PATH, `${serialized}\n`, 'utf-8'),
+    writeFileAtomic(TMP_GALLERY_DATA_PATH, serialized),
+    writeFileAtomic(REPO_GALLERY_SEED_PATH, `${serialized}\n`),
   ]);
 }
 
@@ -159,39 +202,44 @@ async function loadGalleryFromFirestore(): Promise<GalleryDataset> {
 }
 
 async function getGalleryDataset(forceRefresh = false): Promise<GalleryDataset> {
+  const state = getGalleryState();
   const now = Date.now();
   if (
-    memoryGallery &&
-    ((!forceRefresh && now - lastFirestoreSyncAt < FIRESTORE_CACHE_TTL_MS) ||
+    state.memoryGallery &&
+    ((!forceRefresh && now - state.lastFirestoreSyncAt < FIRESTORE_CACHE_TTL_MS) ||
       isFirestoreReadQuotaBackedOff())
   ) {
-    return memoryGallery;
+    return state.memoryGallery;
   }
 
   if (isFirestoreReadQuotaBackedOff()) {
     const fallback = await readLocalFallbackGallery();
-    memoryGallery = fallback;
-    lastFirestoreSyncAt = now;
+    state.memoryGallery = fallback;
+    state.lastFirestoreSyncAt = now;
     return fallback;
   }
 
+  const startSeq = state.mutationSeq;
   try {
     const fresh = await loadGalleryFromFirestore();
-    memoryGallery = fresh;
-    lastFirestoreSyncAt = now;
-    void writeLocalFallbackGallery(fresh);
+    if (state.mutationSeq !== startSeq && state.memoryGallery) {
+      return state.memoryGallery;
+    }
+    state.memoryGallery = fresh;
+    state.lastFirestoreSyncAt = now;
+    await writeLocalFallbackGallery(fresh);
     return fresh;
   } catch (err) {
     if (!(err instanceof FirestoreQuotaError)) {
       console.warn('Firestore read fallback triggered for gallery-data:', err);
     }
-    if (memoryGallery) {
-      lastFirestoreSyncAt = now;
-      return memoryGallery;
+    if (state.memoryGallery) {
+      state.lastFirestoreSyncAt = now;
+      return state.memoryGallery;
     }
     const fallback = await readLocalFallbackGallery();
-    memoryGallery = fallback;
-    lastFirestoreSyncAt = now;
+    state.memoryGallery = fallback;
+    state.lastFirestoreSyncAt = now;
     return fallback;
   }
 }
@@ -238,224 +286,230 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const current = await getGalleryDataset(false);
+  return withGalleryWriteLock(async () => {
+    const state = getGalleryState();
+    const current = await getGalleryDataset(false);
 
-  try {
-    switch (body.action) {
-      case 'saveGalleryItems': {
-        if (!Array.isArray(body.items) || body.items.length === 0) {
-          return NextResponse.json(
-            { error: 'Daftar foto galeri tidak boleh kosong.' },
-            { status: 400 }
-          );
-        }
-
-        const baseTs = Date.now();
-        const validItems = body.items
-          .map((item, idx) =>
-            sanitizeGalleryItem({
-              ...item,
-              isCustom: true,
-              createdAt: baseTs + (body.items.length - idx),
-            })
-          )
-          .filter(
-            (item): item is GalleryItem & { createdAt?: number } => item !== null
-          );
-
-        if (validItems.length === 0) {
-          return NextResponse.json(
-            { error: 'Data foto galeri tidak valid atau terlalu besar.' },
-            { status: 400 }
-          );
-        }
-
-        await Promise.all(
-          validItems.map((item) =>
-            firestoreUpsertDocument('gallery_items', item.id, {
-              id: item.id,
-              title: item.title,
-              category: item.category,
-              imageUrl: item.imageUrl,
-              caption: item.caption,
-              date: item.date,
-              isCustom: true,
-              createdAt: item.createdAt || baseTs,
-            })
-          )
-        );
-
-        const cleanSaved: GalleryItem[] = validItems.map((item) => {
-          const { createdAt: _ignored, ...clean } = item;
-          void _ignored;
-          return clean;
-        });
-        const newIds = new Set(cleanSaved.map((g) => g.id));
-        const nextGallery: GalleryDataset = {
-          ...current,
-          updatedAt: new Date().toISOString(),
-          galleryCustomItems: [
-            ...cleanSaved,
-            ...current.galleryCustomItems.filter((g) => !newIds.has(g.id)),
-          ],
-        };
-        memoryGallery = nextGallery;
-        lastFirestoreSyncAt = Date.now();
-        void writeLocalFallbackGallery(nextGallery);
-
-        return NextResponse.json({
-          ok: true,
-          updatedAt: nextGallery.updatedAt,
-          items: cleanSaved,
-        });
-      }
-
-      case 'updateGalleryItem': {
-        const baseItem = sanitizeGalleryItem(body.item);
-        if (!baseItem || !body.patch || typeof body.patch !== 'object') {
-          return NextResponse.json(
-            { error: 'Data edit foto tidak valid.' },
-            { status: 400 }
-          );
-        }
-
-        const cleanTitle =
-          String(body.patch.title || '').trim().slice(0, 160) || baseItem.title;
-        const cleanCategory = ALLOWED_CATEGORIES.includes(body.patch.category)
-          ? body.patch.category
-          : baseItem.category;
-        const cleanCaption = String(body.patch.caption || '').trim().slice(0, 500);
-        const cleanDate =
-          String(body.patch.date || '').trim().slice(0, 80) || baseItem.date;
-
-        try {
-          await firestoreUpsertDocument(
-            'gallery_items',
-            baseItem.id,
-            {
-              title: cleanTitle,
-              category: cleanCategory,
-              caption: cleanCaption,
-              date: cleanDate,
-            },
-            {
-              updateMaskPaths: ['title', 'category', 'caption', 'date'],
-              mustExist: true,
-            }
-          );
-        } catch (err) {
-          if (
-            !(err instanceof FirestoreNotFoundError) &&
-            !(err instanceof FirestorePermissionError)
-          ) {
-            throw err;
+    try {
+      switch (body.action) {
+        case 'saveGalleryItems': {
+          if (!Array.isArray(body.items) || body.items.length === 0) {
+            return NextResponse.json(
+              { error: 'Daftar foto galeri tidak boleh kosong.' },
+              { status: 400 }
+            );
           }
-          await firestoreUpsertDocument(
-            'gallery_items',
-            baseItem.id,
-            {
-              id: baseItem.id,
-              title: cleanTitle,
-              category: cleanCategory,
-              imageUrl: baseItem.imageUrl,
-              caption: cleanCaption,
-              date: cleanDate,
-              isCustom: Boolean(baseItem.isCustom),
-              createdAt: Date.now(),
-            },
-            { mustNotExist: true }
-          );
-        }
 
-        const updatedItem: GalleryItem = {
-          id: baseItem.id,
-          title: cleanTitle,
-          category: cleanCategory,
-          imageUrl: baseItem.imageUrl,
-          caption: cleanCaption,
-          date: cleanDate,
-          isCustom: Boolean(baseItem.isCustom),
-        };
+          const baseTs = Date.now();
+          const validItems = body.items
+            .map((item, idx) =>
+              sanitizeGalleryItem({
+                ...item,
+                isCustom: true,
+                createdAt: baseTs + (body.items.length - idx),
+              })
+            )
+            .filter(
+              (item): item is GalleryItem & { createdAt?: number } => item !== null
+            );
 
-        let nextGallery: GalleryDataset;
-        if (updatedItem.isCustom) {
-          const exists = current.galleryCustomItems.some(
-            (g) => g.id === updatedItem.id
+          if (validItems.length === 0) {
+            return NextResponse.json(
+              { error: 'Data foto galeri tidak valid atau terlalu besar.' },
+              { status: 400 }
+            );
+          }
+
+          await Promise.all(
+            validItems.map((item) =>
+              firestoreUpsertDocument('gallery_items', item.id, {
+                id: item.id,
+                title: item.title,
+                category: item.category,
+                imageUrl: item.imageUrl,
+                caption: item.caption,
+                date: item.date,
+                isCustom: true,
+                createdAt: item.createdAt || baseTs,
+              })
+            )
           );
-          nextGallery = {
+
+          const cleanSaved: GalleryItem[] = validItems.map((item) => {
+            const { createdAt: _ignored, ...clean } = item;
+            void _ignored;
+            return clean;
+          });
+          const newIds = new Set(cleanSaved.map((g) => g.id));
+          const nextGallery: GalleryDataset = {
             ...current,
             updatedAt: new Date().toISOString(),
-            galleryCustomItems: exists
-              ? current.galleryCustomItems.map((g) =>
-                  g.id === updatedItem.id ? updatedItem : g
-                )
-              : [updatedItem, ...current.galleryCustomItems],
+            galleryCustomItems: [
+              ...cleanSaved,
+              ...current.galleryCustomItems.filter((g) => !newIds.has(g.id)),
+            ],
           };
-        } else {
-          nextGallery = {
+          state.mutationSeq += 1;
+          state.memoryGallery = nextGallery;
+          state.lastFirestoreSyncAt = Date.now();
+          await writeLocalFallbackGallery(nextGallery);
+
+          return NextResponse.json({
+            ok: true,
+            updatedAt: nextGallery.updatedAt,
+            items: cleanSaved,
+          });
+        }
+
+        case 'updateGalleryItem': {
+          const baseItem = sanitizeGalleryItem(body.item);
+          if (!baseItem || !body.patch || typeof body.patch !== 'object') {
+            return NextResponse.json(
+              { error: 'Data edit foto tidak valid.' },
+              { status: 400 }
+            );
+          }
+
+          const cleanTitle =
+            String(body.patch.title || '').trim().slice(0, 160) || baseItem.title;
+          const cleanCategory = ALLOWED_CATEGORIES.includes(body.patch.category)
+            ? body.patch.category
+            : baseItem.category;
+          const cleanCaption = String(body.patch.caption || '').trim().slice(0, 500);
+          const cleanDate =
+            String(body.patch.date || '').trim().slice(0, 80) || baseItem.date;
+
+          try {
+            await firestoreUpsertDocument(
+              'gallery_items',
+              baseItem.id,
+              {
+                title: cleanTitle,
+                category: cleanCategory,
+                caption: cleanCaption,
+                date: cleanDate,
+              },
+              {
+                updateMaskPaths: ['title', 'category', 'caption', 'date'],
+                mustExist: true,
+              }
+            );
+          } catch (err) {
+            if (
+              !(err instanceof FirestoreNotFoundError) &&
+              !(err instanceof FirestorePermissionError)
+            ) {
+              throw err;
+            }
+            await firestoreUpsertDocument(
+              'gallery_items',
+              baseItem.id,
+              {
+                id: baseItem.id,
+                title: cleanTitle,
+                category: cleanCategory,
+                imageUrl: baseItem.imageUrl,
+                caption: cleanCaption,
+                date: cleanDate,
+                isCustom: Boolean(baseItem.isCustom),
+                createdAt: Date.now(),
+              },
+              { mustNotExist: true }
+            );
+          }
+
+          const updatedItem: GalleryItem = {
+            id: baseItem.id,
+            title: cleanTitle,
+            category: cleanCategory,
+            imageUrl: baseItem.imageUrl,
+            caption: cleanCaption,
+            date: cleanDate,
+            isCustom: Boolean(baseItem.isCustom),
+          };
+
+          let nextGallery: GalleryDataset;
+          if (updatedItem.isCustom) {
+            const exists = current.galleryCustomItems.some(
+              (g) => g.id === updatedItem.id
+            );
+            nextGallery = {
+              ...current,
+              updatedAt: new Date().toISOString(),
+              galleryCustomItems: exists
+                ? current.galleryCustomItems.map((g) =>
+                    g.id === updatedItem.id ? updatedItem : g
+                  )
+                : [updatedItem, ...current.galleryCustomItems],
+            };
+          } else {
+            nextGallery = {
+              ...current,
+              updatedAt: new Date().toISOString(),
+              galleryDefaultOverrides: {
+                ...current.galleryDefaultOverrides,
+                [updatedItem.id]: { ...updatedItem, isCustom: false },
+              },
+            };
+          }
+          state.mutationSeq += 1;
+          state.memoryGallery = nextGallery;
+          state.lastFirestoreSyncAt = Date.now();
+          await writeLocalFallbackGallery(nextGallery);
+
+          return NextResponse.json({
+            ok: true,
+            updatedAt: nextGallery.updatedAt,
+            updatedItem,
+          });
+        }
+
+        case 'removeGalleryItem': {
+          const cleanId = sanitizeId(body.itemId);
+          if (!cleanId) {
+            return NextResponse.json(
+              { error: 'ID foto tidak valid.' },
+              { status: 400 }
+            );
+          }
+
+          await firestoreDeleteDocument('gallery_items', cleanId);
+          const nextGallery: GalleryDataset = {
             ...current,
             updatedAt: new Date().toISOString(),
-            galleryDefaultOverrides: {
-              ...current.galleryDefaultOverrides,
-              [updatedItem.id]: { ...updatedItem, isCustom: false },
-            },
+            galleryCustomItems: current.galleryCustomItems.filter(
+              (g) => g.id !== cleanId
+            ),
           };
+          state.mutationSeq += 1;
+          state.memoryGallery = nextGallery;
+          state.lastFirestoreSyncAt = Date.now();
+          await writeLocalFallbackGallery(nextGallery);
+
+          return NextResponse.json({
+            ok: true,
+            updatedAt: nextGallery.updatedAt,
+            removedId: cleanId,
+          });
         }
-        memoryGallery = nextGallery;
-        lastFirestoreSyncAt = Date.now();
-        void writeLocalFallbackGallery(nextGallery);
 
-        return NextResponse.json({
-          ok: true,
-          updatedAt: nextGallery.updatedAt,
-          updatedItem,
-        });
-      }
-
-      case 'removeGalleryItem': {
-        const cleanId = sanitizeId(body.itemId);
-        if (!cleanId) {
+        default:
           return NextResponse.json(
-            { error: 'ID foto tidak valid.' },
+            { error: 'Aksi tidak dikenal.' },
             { status: 400 }
           );
-        }
-
-        await firestoreDeleteDocument('gallery_items', cleanId);
-        const nextGallery: GalleryDataset = {
-          ...current,
-          updatedAt: new Date().toISOString(),
-          galleryCustomItems: current.galleryCustomItems.filter(
-            (g) => g.id !== cleanId
-          ),
-        };
-        memoryGallery = nextGallery;
-        lastFirestoreSyncAt = Date.now();
-        void writeLocalFallbackGallery(nextGallery);
-
-        return NextResponse.json({
-          ok: true,
-          updatedAt: nextGallery.updatedAt,
-          removedId: cleanId,
-        });
       }
-
-      default:
-        return NextResponse.json(
-          { error: 'Aksi tidak dikenal.' },
-          { status: 400 }
-        );
+    } catch (err) {
+      console.warn('Failed to persist gallery mutation to Firestore:', err);
+      return NextResponse.json(
+        {
+          error:
+            err instanceof Error
+              ? `Gagal menyimpan foto ke database: ${err.message}`
+              : 'Gagal menyimpan foto ke database.',
+        },
+        { status: 500 }
+      );
     }
-  } catch (err) {
-    console.warn('Failed to persist gallery mutation to Firestore:', err);
-    return NextResponse.json(
-      {
-        error:
-          err instanceof Error
-            ? `Gagal menyimpan foto ke database: ${err.message}`
-            : 'Gagal menyimpan foto ke database.',
-      },
-      { status: 500 }
-    );
-  }
+  });
 }

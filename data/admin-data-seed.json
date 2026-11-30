@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-30T10:11:30.446Z",
+  "updatedAt": "2026-11-30T12:12:40.292Z",
   "customMatches": [
     {
       "id": "custom-1794830356377",
@@ -2520,21 +2520,21 @@
         {
           "id": "scorer-1795311666060-1",
           "team": "B",
-          "playerName": "Ahmad N (14)",
+          "playerName": "Ahmad N",
           "goals": 3,
           "minute": ""
         },
         {
           "id": "scorer-1795312272289-2",
           "team": "B",
-          "playerName": "Mixel (16)",
+          "playerName": "Mixel",
           "goals": 1,
           "minute": ""
         },
         {
           "id": "scorer-1795312316988-3",
           "team": "B",
-          "playerName": "Renan (24)",
+          "playerName": "Renan",
           "goals": 1,
           "minute": ""
         }
@@ -2705,14 +2705,14 @@
         {
           "id": "scorer-1795310324633-1",
           "team": "B",
-          "playerName": "Riski (5)",
+          "playerName": "Riski",
           "goals": 1,
           "minute": ""
         },
         {
           "id": "scorer-1795310361983-2",
           "team": "B",
-          "playerName": "Jalu (7)",
+          "playerName": "Jalu",
           "goals": 1,
           "minute": ""
         },
@@ -2769,6 +2769,369 @@
           "playerA": "Fauji / Wahyu",
           "playerB": "Tusiman / Jonson",
           "scoreA": 3,
+          "scoreB": 0
+        }
+      ]
+    },
+    "custom-1794829820459": {
+      "status": "Selesai",
+      "scoreA": 2,
+      "scoreB": 0,
+      "winner": "RW 015",
+      "sets": [
+        {
+          "set": 1,
+          "scoreA": 25,
+          "scoreB": 23
+        },
+        {
+          "set": 2,
+          "scoreA": 25,
+          "scoreB": 11
+        },
+        {
+          "set": 3,
+          "scoreA": 0,
+          "scoreB": 0
+        }
+      ]
+    },
+    "custom-1795317229970": {
+      "status": "Selesai",
+      "scoreA": 2,
+      "scoreB": 0,
+      "winner": "RW 013",
+      "sets": [
+        {
+          "set": 1,
+          "scoreA": 25,
+          "scoreB": 16
+        },
+        {
+          "set": 2,
+          "scoreA": 25,
+          "scoreB": 18
+        },
+        {
+          "set": 3,
+          "scoreA": 0,
+          "scoreB": 0
+        }
+      ]
+    },
+    "custom-1794829999647": {
+      "status": "Selesai",
+      "scoreA": 4,
+      "scoreB": 1,
+      "winner": "RW 016",
+      "tableTennisMatches": [
+        {
+          "partai": 1,
+          "label": "Ganda 1",
+          "playerA": "Ustad / Arrohim",
+          "playerB": "Karyadi / Trio",
+          "scoreA": 4,
+          "scoreB": 0
+        },
+        {
+          "partai": 2,
+          "label": "Tunggal 1",
+          "playerA": "Endi",
+          "playerB": "Tegar",
+          "scoreA": 0,
+          "scoreB": 3
+        },
+        {
+          "partai": 3,
+          "label": "Ganda 2",
+          "playerA": "Luit / Jumadi",
+          "playerB": "Avi / Agustinus",
+          "scoreA": 3,
+          "scoreB": 1
+        },
+        {
+          "partai": 4,
+          "label": "Tunggal 2",
+          "playerA": "Heri",
+          "playerB": "Ridwan",
+          "scoreA": 3,
+          "scoreB": 0
+        },
+        {
+          "partai": 5,
+          "label": "Ganda 3",
+          "playerA": "Musa / Puji",
+          "playerB": "Heru / Subur",
+          "scoreA": 3,
+          "scoreB": 0
+        }
+      ]
+    },
+    "custom-1794829904341": {
+      "status": "Selesai",
+      "scoreA": 1,
+      "scoreB": 4,
+      "winner": "RW 022",
+      "tableTennisMatches": [
+        {
+          "partai": 1,
+          "label": "Ganda 1",
+          "playerA": "Azis / Ipal",
+          "playerB": "Very / Mamo",
+          "scoreA": 0,
+          "scoreB": 3
+        },
+        {
+          "partai": 2,
+          "label": "Tunggal 1",
+          "playerA": "Dody",
+          "playerB": "Mafudin",
+          "scoreA": 0,
+          "scoreB": 3
+        },
+        {
+          "partai": 3,
+          "label": "Ganda 2",
+          "playerA": "Boy / Puji",
+          "playerB": "Dani / Adam",
+          "scoreA": 0,
+          "scoreB": 3
+        },
+        {
+          "partai": 4,
+          "label": "Tunggal 2",
+          "playerA": "David",
+          "playerB": "Wahyu",
+          "scoreA": 3,
+          "scoreB": 1
+        },
+        {
+          "partai": 5,
+          "label": "Ganda 3",
+          "playerA": "Danar / Bagus",
+          "playerB": "Nuryadi / Kelor",
+          "scoreA": 1,
+          "scoreB": 3
+        }
+      ]
+    },
+    "custom-1794829930492": {
+      "status": "Selesai",
+      "scoreA": 5,
+      "scoreB": 0,
+      "winner": "RW 017",
+      "tableTennisMatches": [
+        {
+          "partai": 1,
+          "label": "Ganda 1",
+          "playerA": "Hermanto / Suraji",
+          "playerB": "Aki Dedi / Diki",
+          "scoreA": 3,
+          "scoreB": 0
+        },
+        {
+          "partai": 2,
+          "label": "Tunggal 1",
+          "playerA": "Bahrul",
+          "playerB": "Danang",
+          "scoreA": 3,
+          "scoreB": 2
+        },
+        {
+          "partai": 3,
+          "label": "Ganda 2",
+          "playerA": "Edi / Nurantara",
+          "playerB": "Anton / Ase",
+          "scoreA": 3,
+          "scoreB": 0
+        },
+        {
+          "partai": 4,
+          "label": "Tunggal 2",
+          "playerA": "Amin",
+          "playerB": "Pudo",
+          "scoreA": 3,
+          "scoreB": 0
+        },
+        {
+          "partai": 5,
+          "label": "Ganda 3",
+          "playerA": "Parman / Kardi",
+          "playerB": "Adi / Dayat",
+          "scoreA": 3,
+          "scoreB": 0
+        }
+      ]
+    },
+    "custom-1794829968568": {
+      "status": "Selesai",
+      "scoreA": 5,
+      "scoreB": 0,
+      "winner": "RW 015",
+      "tableTennisMatches": [
+        {
+          "partai": 1,
+          "label": "Ganda 1",
+          "playerA": "Imam / Suparman",
+          "playerB": "Bowo / Andi",
+          "scoreA": 3,
+          "scoreB": 0
+        },
+        {
+          "partai": 2,
+          "label": "Tunggal 1",
+          "playerA": "Yayan",
+          "playerB": "Angga",
+          "scoreA": 3,
+          "scoreB": 0
+        },
+        {
+          "partai": 3,
+          "label": "Ganda 2",
+          "playerA": "Bambang / Henri",
+          "playerB": "Edy / Dodo",
+          "scoreA": 3,
+          "scoreB": 0
+        },
+        {
+          "partai": 4,
+          "label": "Tunggal 2",
+          "playerA": "Wahyu",
+          "playerB": "-",
+          "scoreA": 3,
+          "scoreB": 0
+        },
+        {
+          "partai": 5,
+          "label": "Ganda 3",
+          "playerA": "Rudiyana / Rosid",
+          "playerB": "Deny / Nursalim",
+          "scoreA": 3,
+          "scoreB": 0
+        }
+      ]
+    },
+    "custom-1794829725458": {
+      "status": "Selesai",
+      "scoreA": 1,
+      "scoreB": 3,
+      "winner": "RW 025",
+      "futsalGoalScorers": [
+        {
+          "id": "scorer-1796038625806-1",
+          "team": "A",
+          "playerName": "Erza",
+          "goals": 1,
+          "minute": ""
+        },
+        {
+          "id": "scorer-1796038654965-2",
+          "team": "B",
+          "playerName": "Afan",
+          "goals": 1,
+          "minute": ""
+        },
+        {
+          "id": "scorer-1796038668340-3",
+          "team": "B",
+          "playerName": "Aldrin",
+          "goals": 1,
+          "minute": ""
+        },
+        {
+          "id": "scorer-1796038681646-4",
+          "team": "B",
+          "playerName": "Andicka",
+          "goals": 1,
+          "minute": ""
+        }
+      ]
+    },
+    "custom-1794829759870": {
+      "status": "Selesai",
+      "scoreA": 7,
+      "scoreB": 1,
+      "winner": "RW 017",
+      "futsalGoalScorers": [
+        {
+          "id": "scorer-1796038728928-1",
+          "team": "A",
+          "playerName": "Eza",
+          "goals": 3,
+          "minute": ""
+        },
+        {
+          "id": "scorer-1796038746347-2",
+          "team": "A",
+          "playerName": "Hafizh",
+          "goals": 2,
+          "minute": ""
+        },
+        {
+          "id": "scorer-1796038762713-3",
+          "team": "A",
+          "playerName": "Fajar",
+          "goals": 1,
+          "minute": ""
+        },
+        {
+          "id": "scorer-1796038775371-4",
+          "team": "A",
+          "playerName": "Raffa",
+          "goals": 1,
+          "minute": ""
+        },
+        {
+          "id": "scorer-1796038784803-5",
+          "team": "B",
+          "playerName": "Babang",
+          "goals": 1,
+          "minute": ""
+        }
+      ]
+    },
+    "custom-1794825812521": {
+      "status": "Selesai",
+      "scoreA": 0,
+      "scoreB": 2,
+      "winner": "RW 013",
+      "sets": [
+        {
+          "set": 1,
+          "scoreA": 21,
+          "scoreB": 25
+        },
+        {
+          "set": 2,
+          "scoreA": 8,
+          "scoreB": 25
+        },
+        {
+          "set": 3,
+          "scoreA": 0,
+          "scoreB": 0
+        }
+      ]
+    },
+    "custom-1794825840433": {
+      "status": "Selesai",
+      "scoreA": 2,
+      "scoreB": 0,
+      "winner": "RW 015",
+      "sets": [
+        {
+          "set": 1,
+          "scoreA": 25,
+          "scoreB": 7
+        },
+        {
+          "set": 2,
+          "scoreA": 25,
+          "scoreB": 9
+        },
+        {
+          "set": 3,
+          "scoreA": 0,
           "scoreB": 0
         }
       ]

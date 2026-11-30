@@ -19,7 +19,9 @@ const DATABASE_ID =
 const BASE_DOC_URL = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/${DATABASE_ID}/documents`;
 const READ_QUOTA_COOLDOWN_MS = 15 * 60 * 1000; // 15 minutes cooldown after 429
 
-let readQuotaBlockedUntil = 0;
+const globalForFirestore = globalThis as typeof globalThis & {
+  __pordusFirestoreReadQuotaUntil?: number;
+};
 
 export class FirestoreQuotaError extends Error {
   constructor(message: string) {
@@ -50,11 +52,12 @@ export class FirestoreAlreadyExistsError extends Error {
 }
 
 export function isFirestoreReadQuotaBackedOff(): boolean {
-  return Date.now() < readQuotaBlockedUntil;
+  return Date.now() < (globalForFirestore.__pordusFirestoreReadQuotaUntil ?? 0);
 }
 
 function markReadQuotaExceeded(): void {
-  readQuotaBlockedUntil = Date.now() + READ_QUOTA_COOLDOWN_MS;
+  globalForFirestore.__pordusFirestoreReadQuotaUntil =
+    Date.now() + READ_QUOTA_COOLDOWN_MS;
 }
 
 export function toFirestoreValue(val: unknown): FirestoreValue {

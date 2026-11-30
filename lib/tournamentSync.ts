@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 const CACHE_COMMENTS_KEY = 'pordus2_cache_comments_v1';
 const COMMENTS_UPDATED_EVENT = 'pordus2:comments-updated';
+let commentsMutationSeq = 0;
 
 export interface CloudWriteResult {
   syncedToCloud: boolean;
@@ -70,6 +71,7 @@ export function useCommentsSync() {
   const [loadError, setLoadError] = useState<string>('');
 
   const loadComments = useCallback(async (isInitial = false) => {
+    const startSeq = commentsMutationSeq;
     try {
       const res = await fetch('/api/comments', { cache: 'no-store' });
       if (!res.ok) {
@@ -79,6 +81,7 @@ export function useCommentsSync() {
         comments?: TournamentComment[];
         deletedIds?: string[];
       };
+      if (startSeq !== commentsMutationSeq) return;
 
       const serverList = Array.isArray(data.comments) ? data.comments : [];
       const deletedSet = new Set(Array.isArray(data.deletedIds) ? data.deletedIds : []);
@@ -134,6 +137,8 @@ export function useCommentsSync() {
     void bootstrap();
 
     const handleUpdated = () => {
+      const cached = readCachedComments();
+      setComments(cached);
       void loadComments(false);
     };
     window.addEventListener(COMMENTS_UPDATED_EVENT, handleUpdated);
@@ -141,7 +146,7 @@ export function useCommentsSync() {
       if (document.visibilityState === 'visible') {
         void loadComments(false);
       }
-    }, 120000);
+    }, 300000);
 
     return () => {
       cancelled = true;
@@ -157,6 +162,7 @@ export async function saveComment(
   comment: TournamentComment
 ): Promise<CloudWriteResult> {
   const sanitized = sanitizeCommentDoc(comment);
+  const mySeq = ++commentsMutationSeq;
 
   // Optimistic local update
   const prevCached = readCachedComments();
@@ -171,7 +177,9 @@ export async function saveComment(
       body: JSON.stringify(sanitized),
     });
     if (!res.ok) {
-      writeCachedComments(prevCached);
+      if (commentsMutationSeq === mySeq) {
+        writeCachedComments(prevCached);
+      }
       const errJson = (await res.json().catch(() => ({}))) as { error?: string };
       return {
         syncedToCloud: false,
@@ -183,7 +191,9 @@ export async function saveComment(
     }
     return { syncedToCloud: true };
   } catch {
-    writeCachedComments(prevCached);
+    if (commentsMutationSeq === mySeq) {
+      writeCachedComments(prevCached);
+    }
     return {
       syncedToCloud: false,
       errorMessage: 'Gagal terhubung ke server. Komentar belum tersimpan.',
@@ -194,6 +204,7 @@ export async function saveComment(
 export async function removeComment(
   commentId: string
 ): Promise<CloudWriteResult> {
+  const mySeq = ++commentsMutationSeq;
   const prevCached = readCachedComments();
   const current = prevCached.filter(
     (c) => c.id !== commentId && c.parentId !== commentId
@@ -206,7 +217,9 @@ export async function removeComment(
       { method: 'DELETE' }
     );
     if (!res.ok) {
-      writeCachedComments(prevCached);
+      if (commentsMutationSeq === mySeq) {
+        writeCachedComments(prevCached);
+      }
       const errJson = (await res.json().catch(() => ({}))) as { error?: string };
       return {
         syncedToCloud: false,
@@ -218,7 +231,9 @@ export async function removeComment(
     }
     return { syncedToCloud: true };
   } catch {
-    writeCachedComments(prevCached);
+    if (commentsMutationSeq === mySeq) {
+      writeCachedComments(prevCached);
+    }
     return {
       syncedToCloud: false,
       errorMessage: 'Gagal terhubung ke server. Komentar gagal dihapus.',

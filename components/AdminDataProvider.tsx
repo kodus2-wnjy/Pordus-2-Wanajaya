@@ -27,6 +27,7 @@ export interface GalleryAdminDataset {
 }
 
 const CACHE_MATCHES_DATASET_KEY = 'pordus2_admin_matches_v1';
+const CACHE_GALLERY_DATASET_KEY = 'pordus2_admin_gallery_v1';
 const LEGACY_DATASET_KEY = 'pordus2_admin_dataset_v1';
 const LEGACY_DRIVE_DATASET_KEY = 'pordus2_drive_dataset_cache_v1';
 
@@ -104,6 +105,26 @@ function writeCachedMatchesDataset(dataset: MatchesAdminDataset): void {
   }
 }
 
+function readCachedGalleryDataset(): GalleryAdminDataset | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(CACHE_GALLERY_DATASET_KEY);
+    if (!raw) return null;
+    return normalizeGalleryDataset(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedGalleryDataset(dataset: GalleryAdminDataset): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(CACHE_GALLERY_DATASET_KEY, JSON.stringify(dataset));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 interface AdminDataContextValue {
   customMatches: MatchItem[];
   defaultMatchOverrides: Record<string, MatchItem>;
@@ -161,6 +182,8 @@ export default function AdminDataProvider({
   const lastGalleryFetchAtRef = useRef<number>(0);
   const lastMatchesMutationAtRef = useRef<number>(0);
   const lastGalleryMutationAtRef = useRef<number>(0);
+  const matchesMutationSeqRef = useRef<number>(0);
+  const galleryMutationSeqRef = useRef<number>(0);
 
   const applyMatchesDataset = useCallback((next: MatchesAdminDataset) => {
     const normalized = normalizeMatchesDataset(next);
@@ -180,24 +203,27 @@ export default function AdminDataProvider({
       lastGallerySigRef.current = sig;
       galleryRef.current = normalized;
       setGalleryDataset(normalized);
+      writeCachedGalleryDataset(normalized);
     }
   }, []);
 
   const fetchMatchesDataset = useCallback(
     async (force = false) => {
       const now = Date.now();
-      if (!force && now - lastMatchesFetchAtRef.current < 60000) return;
+      if (!force && now - lastMatchesFetchAtRef.current < 120000) return;
       if (!force && now - lastMatchesMutationAtRef.current < 10000) return;
       lastMatchesFetchAtRef.current = now;
+      const startSeq = matchesMutationSeqRef.current;
 
       try {
         const res = await fetch(`/api/admin-data?t=${now}`, { cache: 'no-store' });
         if (!res.ok) return;
         const json = (await res.json()) as { dataset?: MatchesAdminDataset };
+        if (startSeq !== matchesMutationSeqRef.current) return;
         if (json?.dataset) {
           const incomingTs = Date.parse(json.dataset.updatedAt || '') || 0;
           const currentTs = Date.parse(matchesRef.current.updatedAt || '') || 0;
-          if (!currentTs || !incomingTs || incomingTs >= currentTs) {
+          if (currentTs === 0 || (incomingTs > 0 && incomingTs >= currentTs)) {
             applyMatchesDataset(json.dataset);
           }
         }
@@ -214,15 +240,17 @@ export default function AdminDataProvider({
       if (!force && now - lastGalleryFetchAtRef.current < 300000) return;
       if (!force && now - lastGalleryMutationAtRef.current < 10000) return;
       lastGalleryFetchAtRef.current = now;
+      const startSeq = galleryMutationSeqRef.current;
 
       try {
         const res = await fetch(`/api/gallery-data?t=${now}`, { cache: 'no-store' });
         if (!res.ok) return;
         const json = (await res.json()) as GalleryAdminDataset;
+        if (startSeq !== galleryMutationSeqRef.current) return;
         if (json && (Array.isArray(json.galleryCustomItems) || json.galleryDefaultOverrides)) {
           const incomingTs = Date.parse(json.updatedAt || '') || 0;
           const currentTs = Date.parse(galleryRef.current.updatedAt || '') || 0;
-          if (!currentTs || !incomingTs || incomingTs >= currentTs) {
+          if (currentTs === 0 || (incomingTs > 0 && incomingTs >= currentTs)) {
             applyGalleryDataset(json);
           }
         }
@@ -243,6 +271,10 @@ export default function AdminDataProvider({
       if (cachedMatches) {
         applyMatchesDataset(cachedMatches);
       }
+      const cachedGallery = readCachedGalleryDataset();
+      if (cachedGallery) {
+        applyGalleryDataset(cachedGallery);
+      }
       await Promise.all([fetchMatchesDataset(true), fetchGalleryDataset(true)]);
     };
 
@@ -261,7 +293,7 @@ export default function AdminDataProvider({
       if (document.visibilityState === 'visible') {
         void fetchMatchesDataset(false);
       }
-    }, 180000);
+    }, 300000);
 
     return () => {
       cancelled = true;
@@ -269,7 +301,7 @@ export default function AdminDataProvider({
       document.removeEventListener('visibilitychange', handleFocusOrVisibility);
       window.clearInterval(intervalId);
     };
-  }, [applyMatchesDataset, fetchMatchesDataset, fetchGalleryDataset]);
+  }, [applyMatchesDataset, applyGalleryDataset, fetchMatchesDataset, fetchGalleryDataset]);
 
   const mutateMatches = useCallback(
     async (
@@ -277,9 +309,10 @@ export default function AdminDataProvider({
       optimisticUpdater: (prev: MatchesAdminDataset) => MatchesAdminDataset
     ): Promise<CloudWriteResult> => {
       const prevSnapshot = matchesRef.current;
+      const mySeq = ++matchesMutationSeqRef.current;
       const optimisticNext = {
         ...optimisticUpdater(prevSnapshot),
-        updatedAt: new Date().toISOString(),
+        updatedAt: prevSnapshot.updatedAt,
       };
       lastMatchesMutationAtRef.current = Date.now();
       applyMatchesDataset(optimisticNext);
@@ -291,7 +324,9 @@ export default function AdminDataProvider({
           body: JSON.stringify(payload),
         });
         if (!res.ok) {
-          applyMatchesDataset(prevSnapshot);
+          if (matchesMutationSeqRef.current === mySeq) {
+            applyMatchesDataset(prevSnapshot);
+          }
           const errJson = (await res.json().catch(() => ({}))) as { error?: string };
           return {
             syncedToCloud: false,
@@ -299,13 +334,15 @@ export default function AdminDataProvider({
           };
         }
         const json = (await res.json()) as { dataset?: MatchesAdminDataset };
-        if (json?.dataset) {
+        if (json?.dataset && matchesMutationSeqRef.current === mySeq) {
           applyMatchesDataset(json.dataset);
         }
         lastMatchesMutationAtRef.current = Date.now();
         return { syncedToCloud: true };
       } catch {
-        applyMatchesDataset(prevSnapshot);
+        if (matchesMutationSeqRef.current === mySeq) {
+          applyMatchesDataset(prevSnapshot);
+        }
         return {
           syncedToCloud: false,
           errorMessage: 'Koneksi ke server gagal. Perubahan tidak tersimpan.',
@@ -321,7 +358,11 @@ export default function AdminDataProvider({
       optimisticUpdater: (prev: GalleryAdminDataset) => GalleryAdminDataset
     ): Promise<CloudWriteResult> => {
       const prevSnapshot = galleryRef.current;
-      const optimisticNext = optimisticUpdater(prevSnapshot);
+      const mySeq = ++galleryMutationSeqRef.current;
+      const optimisticNext = {
+        ...optimisticUpdater(prevSnapshot),
+        updatedAt: prevSnapshot.updatedAt,
+      };
       lastGalleryMutationAtRef.current = Date.now();
       applyGalleryDataset(optimisticNext);
 
@@ -332,7 +373,9 @@ export default function AdminDataProvider({
           body: JSON.stringify(payload),
         });
         if (!res.ok) {
-          applyGalleryDataset(prevSnapshot);
+          if (galleryMutationSeqRef.current === mySeq) {
+            applyGalleryDataset(prevSnapshot);
+          }
           const errJson = (await res.json().catch(() => ({}))) as { error?: string };
           return {
             syncedToCloud: false,
@@ -346,48 +389,50 @@ export default function AdminDataProvider({
           updatedItem?: GalleryItem;
           removedId?: string;
         };
-        const nextUpdatedAt = json.updatedAt || new Date().toISOString();
+        const baseState =
+          galleryMutationSeqRef.current === mySeq ? prevSnapshot : galleryRef.current;
+        const nextUpdatedAt = json.updatedAt || baseState.updatedAt || '';
 
         if (Array.isArray(json.items)) {
           const savedIds = new Set(json.items.map((g) => g.id));
           applyGalleryDataset({
-            ...prevSnapshot,
+            ...baseState,
             updatedAt: nextUpdatedAt,
             galleryCustomItems: [
               ...json.items,
-              ...prevSnapshot.galleryCustomItems.filter((g) => !savedIds.has(g.id)),
+              ...baseState.galleryCustomItems.filter((g) => !savedIds.has(g.id)),
             ],
           });
         } else if (json.updatedItem) {
           const updated = json.updatedItem;
           if (updated.isCustom) {
-            const exists = prevSnapshot.galleryCustomItems.some(
+            const exists = baseState.galleryCustomItems.some(
               (g) => g.id === updated.id
             );
             applyGalleryDataset({
-              ...prevSnapshot,
+              ...baseState,
               updatedAt: nextUpdatedAt,
               galleryCustomItems: exists
-                ? prevSnapshot.galleryCustomItems.map((g) =>
+                ? baseState.galleryCustomItems.map((g) =>
                     g.id === updated.id ? updated : g
                   )
-                : [updated, ...prevSnapshot.galleryCustomItems],
+                : [updated, ...baseState.galleryCustomItems],
             });
           } else {
             applyGalleryDataset({
-              ...prevSnapshot,
+              ...baseState,
               updatedAt: nextUpdatedAt,
               galleryDefaultOverrides: {
-                ...prevSnapshot.galleryDefaultOverrides,
+                ...baseState.galleryDefaultOverrides,
                 [updated.id]: { ...updated, isCustom: false },
               },
             });
           }
         } else if (json.removedId) {
           applyGalleryDataset({
-            ...prevSnapshot,
+            ...baseState,
             updatedAt: nextUpdatedAt,
-            galleryCustomItems: prevSnapshot.galleryCustomItems.filter(
+            galleryCustomItems: baseState.galleryCustomItems.filter(
               (g) => g.id !== json.removedId
             ),
           });
@@ -396,7 +441,9 @@ export default function AdminDataProvider({
         lastGalleryMutationAtRef.current = Date.now();
         return { syncedToCloud: true };
       } catch {
-        applyGalleryDataset(prevSnapshot);
+        if (galleryMutationSeqRef.current === mySeq) {
+          applyGalleryDataset(prevSnapshot);
+        }
         return {
           syncedToCloud: false,
           errorMessage: 'Koneksi ke server gagal. Perubahan galeri tidak tersimpan.',
