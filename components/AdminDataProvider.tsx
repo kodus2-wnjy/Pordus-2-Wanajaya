@@ -8,7 +8,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { MatchItem } from '@/data/pordusData';
+import { MatchItem, TeamPhotoItem } from '@/data/pordusData';
 import type { MatchResultPayload } from '@/components/MatchResultForm';
 import type { CloudWriteResult } from '@/lib/tournamentSync';
 
@@ -18,6 +18,7 @@ export interface MatchesAdminDataset {
   customMatches: MatchItem[];
   defaultMatchOverrides: Record<string, MatchItem>;
   resultOverrides: Record<string, MatchResultPayload>;
+  teamPhotos: TeamPhotoItem[];
 }
 
 const CACHE_MATCHES_DATASET_KEY = 'pordus2_admin_matches_v1';
@@ -31,6 +32,7 @@ function createEmptyMatchesDataset(): MatchesAdminDataset {
     customMatches: [],
     defaultMatchOverrides: {},
     resultOverrides: {},
+    teamPhotos: [],
   };
 }
 
@@ -50,6 +52,9 @@ function normalizeMatchesDataset(raw: unknown): MatchesAdminDataset {
       obj.resultOverrides && typeof obj.resultOverrides === 'object'
         ? (obj.resultOverrides as Record<string, MatchResultPayload>)
         : {},
+    teamPhotos: Array.isArray(obj.teamPhotos)
+      ? (obj.teamPhotos as TeamPhotoItem[])
+      : [],
   };
 }
 
@@ -80,6 +85,7 @@ interface AdminDataContextValue {
   customMatches: MatchItem[];
   defaultMatchOverrides: Record<string, MatchItem>;
   resultOverrides: Record<string, MatchResultPayload>;
+  customTeamPhotos: TeamPhotoItem[];
   saveCustomMatch: (match: MatchItem) => Promise<CloudWriteResult>;
   updateMatchSchedule: (match: MatchItem) => Promise<CloudWriteResult>;
   removeCustomMatch: (match: MatchItem) => Promise<CloudWriteResult>;
@@ -88,6 +94,8 @@ interface AdminDataContextValue {
     result: MatchResultPayload
   ) => Promise<CloudWriteResult>;
   removeMatchResult: (match: MatchItem) => Promise<CloudWriteResult>;
+  saveTeamPhoto: (photo: TeamPhotoItem) => Promise<CloudWriteResult>;
+  removeTeamPhoto: (photoId: string) => Promise<CloudWriteResult>;
 }
 
 const AdminDataContext = createContext<AdminDataContextValue | null>(null);
@@ -372,15 +380,52 @@ export default function AdminDataProvider({
     [mutateMatches]
   );
 
+  const saveTeamPhoto = useCallback(
+    (photo: TeamPhotoItem) => {
+      const normalizedPhoto: TeamPhotoItem = {
+        ...photo,
+        id: photo.id.startsWith('teamphoto-') ? photo.id : `teamphoto-${photo.id}`,
+        isCustom: true,
+      };
+      return mutateMatches(
+        { action: 'saveTeamPhoto', photo: normalizedPhoto },
+        (prev) => ({
+          ...prev,
+          teamPhotos: [
+            normalizedPhoto,
+            ...prev.teamPhotos.filter((p) => p.id !== normalizedPhoto.id),
+          ],
+        })
+      );
+    },
+    [mutateMatches]
+  );
+
+  const removeTeamPhoto = useCallback(
+    (photoId: string) => {
+      return mutateMatches(
+        { action: 'removeTeamPhoto', photoId },
+        (prev) => ({
+          ...prev,
+          teamPhotos: prev.teamPhotos.filter((p) => p.id !== photoId),
+        })
+      );
+    },
+    [mutateMatches]
+  );
+
   const contextValue: AdminDataContextValue = {
     customMatches: matchesDataset.customMatches,
     defaultMatchOverrides: matchesDataset.defaultMatchOverrides,
     resultOverrides: matchesDataset.resultOverrides,
+    customTeamPhotos: matchesDataset.teamPhotos,
     saveCustomMatch,
     updateMatchSchedule,
     removeCustomMatch,
     saveMatchResult,
     removeMatchResult,
+    saveTeamPhoto,
+    removeTeamPhoto,
   };
 
   return (

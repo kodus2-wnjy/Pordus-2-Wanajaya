@@ -5,6 +5,7 @@ import Navbar, { AdminMenuAction } from '@/components/Navbar';
 import Hero from '@/components/Hero';
 import About from '@/components/About';
 import SportsCategories from '@/components/SportsCategories';
+import TeamPhotosSection from '@/components/TeamPhotosSection';
 import HubSection, { HubTab } from '@/components/HubSection';
 import RulesSection from '@/components/RulesSection';
 import VenueAndContact from '@/components/VenueAndContact';
@@ -104,6 +105,9 @@ function HomePageContent() {
         <SportsCategories 
           onViewSchedule={() => scrollToHubTab('jadwal')}
         />
+
+        {/* Section 2B: Foto Tim Peserta per Cabang Olahraga */}
+        <TeamPhotosSection isAdmin={isAdmin} />
 
         {/* Section 3: Jadwal, Hasil, & Peraturan Hub */}
         <HubSection 

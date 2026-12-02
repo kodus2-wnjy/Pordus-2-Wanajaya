@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-02T09:36:20.050Z",
+  "updatedAt": "2026-12-02T15:24:10.057Z",
   "customMatches": [
     {
       "id": "custom-1794824845119",
@@ -3098,5 +3098,6 @@
         }
       ]
     }
-  }
+  },
+  "teamPhotos": []
 }

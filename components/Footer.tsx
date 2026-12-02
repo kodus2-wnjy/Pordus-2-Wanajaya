@@ -36,6 +36,7 @@ export default function Footer() {
             <a href="#beranda" className="py-1.5 hover:text-cyan-300 transition-colors">Beranda</a>
             <a href="#tentang" className="py-1.5 hover:text-cyan-300 transition-colors">Tentang</a>
             <a href="#cabang-lomba" className="py-1.5 hover:text-cyan-300 transition-colors">Cabang Lomba</a>
+            <a href="#tim-peserta" className="py-1.5 hover:text-cyan-300 transition-colors">Tim Peserta</a>
             <a href="#jadwal" className="py-1.5 hover:text-cyan-300 transition-colors">Jadwal & Hasil</a>
             <a href="#peraturan" className="py-1.5 hover:text-cyan-300 transition-colors">Peraturan</a>
           </nav>

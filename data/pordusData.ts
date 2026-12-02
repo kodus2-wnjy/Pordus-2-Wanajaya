@@ -73,6 +73,18 @@ export interface RWStanding {
   points: number;
 }
 
+export interface TeamPhotoItem {
+  id: string;
+  sport: 'Bulu Tangkis' | 'Bola Voli' | 'Tenis Meja' | 'Futsal Anak';
+  category: string;
+  rw: string;
+  teamName: string;
+  caption: string;
+  imageUrl: string;
+  rosterNote?: string;
+  isCustom?: boolean;
+}
+
 export const RW_LOGOS: Record<string, { name: string; logo: string }> = {
   'RW 013': {
     name: 'Vila Mutiara Jaya',
@@ -434,5 +446,128 @@ export const OFFICIAL_RULES_SECTIONS = [
       'Hal-hal yang belum diatur dalam peraturan ini ditetapkan melalui keputusan panitia sepanjang tidak bertentangan dengan aturan cabang olahraga yang berlaku.',
       'Perubahan peraturan wajib diumumkan kepada seluruh tim sebelum diberlakukan, dan seluruh peserta dianggap memahami serta menyetujui peraturan ini setelah mengikuti pertandingan.'
     ],
+  },
+];
+
+export const INITIAL_TEAM_PHOTOS: TeamPhotoItem[] = [
+  {
+    id: 'tp-badminton-putra-1',
+    sport: 'Bulu Tangkis',
+    category: 'Putra',
+    rw: 'RW 015',
+    teamName: RW_LOGOS['RW 015'].name,
+    caption: 'Skuad ganda putra bulu tangkis RW 015 siap turun di nomor beregu 3 ganda.',
+    imageUrl: '/images/team_badminton_rw015_1796223888137.jpg',
+    rosterNote: '3 Pasang Ganda Putra',
+  },
+  {
+    id: 'tp-badminton-putra-2',
+    sport: 'Bulu Tangkis',
+    category: 'Putra',
+    rw: 'RW 016',
+    teamName: RW_LOGOS['RW 016'].name,
+    caption: 'Pasangan ganda putra RW 016 fokus mengejar poin rally 42 di lapangan utama.',
+    imageUrl: '/images/badminton_action_pordus_1792865214621.jpg',
+    rosterNote: 'Group B · Beregu Putra',
+  },
+  {
+    id: 'tp-badminton-putri-1',
+    sport: 'Bulu Tangkis',
+    category: 'Putri',
+    rw: 'RW 017',
+    teamName: RW_LOGOS['RW 017'].name,
+    caption: 'Tim ganda putri tuan rumah SOR RW 017 penuh kekompakan jelang laga pembuka.',
+    imageUrl: '/images/team_badminton_rw017_1796223888679.jpg',
+    rosterNote: '3 Pasang Ganda Putri',
+  },
+  {
+    id: 'tp-badminton-putri-2',
+    sport: 'Bulu Tangkis',
+    category: 'Putri',
+    rw: 'RW 022',
+    teamName: RW_LOGOS['RW 022'].name,
+    caption: 'Skuad ganda putri RW 022 siap bersaing di fase grup Bulu Tangkis Putri.',
+    imageUrl: '/images/team_badminton_rw015_1796223888137.jpg',
+    rosterNote: 'Group A · Beregu Putri',
+  },
+  {
+    id: 'tp-voli-putra-1',
+    sport: 'Bola Voli',
+    category: 'Putra',
+    rw: 'RW 016',
+    teamName: RW_LOGOS['RW 016'].name,
+    caption: 'Formasi inti tim bola voli putra RW 016 sebelum pertandingan fase grup.',
+    imageUrl: '/images/team_volleyball_rw016_1796223888634.jpg',
+    rosterNote: '7 Pemain Inti · Group A',
+  },
+  {
+    id: 'tp-voli-putra-2',
+    sport: 'Bola Voli',
+    category: 'Putra',
+    rw: 'RW 022',
+    teamName: RW_LOGOS['RW 022'].name,
+    caption: 'Skuad voli putra RW 022 mengandalkan blokade rapat dan variasi quick spike.',
+    imageUrl: '/images/volleyball_action_pordus_1792865214031.jpg',
+    rosterNote: 'Kontingen Kirana Cibitung',
+  },
+  {
+    id: 'tp-voli-putri-1',
+    sport: 'Bola Voli',
+    category: 'Putri',
+    rw: 'RW 013',
+    teamName: RW_LOGOS['RW 013'].name,
+    caption: 'Tim bola voli putri RW 013 tampil solid menghadapi sistem bertemu penuh.',
+    imageUrl: '/images/team_volleyball_rw013_1796223888553.jpg',
+    rosterNote: '7 Atlet · Sistem Bertemu',
+  },
+  {
+    id: 'tp-voli-putri-2',
+    sport: 'Bola Voli',
+    category: 'Putri',
+    rw: 'RW 017',
+    teamName: RW_LOGOS['RW 017'].name,
+    caption: 'Kontingen bola voli putri RW 017 siap tampil maksimal di lapangan utama.',
+    imageUrl: '/images/volleyball_action_pordus_1792865214031.jpg',
+    rosterNote: 'Sistem Bertemu · Putri',
+  },
+  {
+    id: 'tp-tenis-putra-1',
+    sport: 'Tenis Meja',
+    category: 'Putra',
+    rw: 'RW 025',
+    teamName: RW_LOGOS['RW 025'].name,
+    caption: 'Line-up 5 partai tenis meja beregu putra RW 025 siap bertanding di SOR RW 017.',
+    imageUrl: '/images/team_tabletennis_rw025_1796223888856.jpg',
+    rosterNote: '2 Tunggal · 3 Ganda Putra',
+  },
+  {
+    id: 'tp-tenis-putra-2',
+    sport: 'Tenis Meja',
+    category: 'Putra',
+    rw: 'RW 030',
+    teamName: RW_LOGOS['RW 030'].name,
+    caption: 'Atlet tenis meja putra RW 030 mengasah reli cepat menjelang laga perebutan poin grup.',
+    imageUrl: '/images/table_tennis_pordus_1792865216315.jpg',
+    rosterNote: 'Kontingen Golden Cibitung',
+  },
+  {
+    id: 'tp-futsal-putra-1',
+    sport: 'Futsal Anak',
+    category: 'Putra · U-12',
+    rw: 'RW 021',
+    teamName: RW_LOGOS['RW 021'].name,
+    caption: 'Tim futsal anak putra U-12 RW 021 tampil penuh semangat di ajang eksibisi antar RW.',
+    imageUrl: '/images/team_futsal_rw021_1796223890773.jpg',
+    rosterNote: '8 Pemain Muda U-12',
+  },
+  {
+    id: 'tp-futsal-putra-2',
+    sport: 'Futsal Anak',
+    category: 'Putra · U-12',
+    rw: 'RW 015',
+    teamName: RW_LOGOS['RW 015'].name,
+    caption: 'Skuad cilik putra U-12 RW 015 siap meramaikan pertandingan eksibisi 5 vs 5.',
+    imageUrl: '/images/futsal_anak_pordus_1794727648397.jpg',
+    rosterNote: 'Skuad Muda RW 015',
   },
 ];
