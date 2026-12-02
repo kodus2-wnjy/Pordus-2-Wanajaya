@@ -8,7 +8,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { GalleryItem, MatchItem } from '@/data/pordusData';
+import { MatchItem } from '@/data/pordusData';
 import type { MatchResultPayload } from '@/components/MatchResultForm';
 import type { CloudWriteResult } from '@/lib/tournamentSync';
 
@@ -20,14 +20,7 @@ export interface MatchesAdminDataset {
   resultOverrides: Record<string, MatchResultPayload>;
 }
 
-export interface GalleryAdminDataset {
-  updatedAt?: string;
-  galleryCustomItems: GalleryItem[];
-  galleryDefaultOverrides: Record<string, GalleryItem>;
-}
-
 const CACHE_MATCHES_DATASET_KEY = 'pordus2_admin_matches_v1';
-const CACHE_GALLERY_DATASET_KEY = 'pordus2_admin_gallery_v1';
 const LEGACY_DATASET_KEY = 'pordus2_admin_dataset_v1';
 const LEGACY_DRIVE_DATASET_KEY = 'pordus2_drive_dataset_cache_v1';
 
@@ -38,14 +31,6 @@ function createEmptyMatchesDataset(): MatchesAdminDataset {
     customMatches: [],
     defaultMatchOverrides: {},
     resultOverrides: {},
-  };
-}
-
-function createEmptyGalleryDataset(): GalleryAdminDataset {
-  return {
-    updatedAt: '',
-    galleryCustomItems: [],
-    galleryDefaultOverrides: {},
   };
 }
 
@@ -64,20 +49,6 @@ function normalizeMatchesDataset(raw: unknown): MatchesAdminDataset {
     resultOverrides:
       obj.resultOverrides && typeof obj.resultOverrides === 'object'
         ? (obj.resultOverrides as Record<string, MatchResultPayload>)
-        : {},
-  };
-}
-
-function normalizeGalleryDataset(raw: unknown): GalleryAdminDataset {
-  const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  return {
-    updatedAt: typeof obj.updatedAt === 'string' ? obj.updatedAt : '',
-    galleryCustomItems: Array.isArray(obj.galleryCustomItems)
-      ? (obj.galleryCustomItems as GalleryItem[])
-      : [],
-    galleryDefaultOverrides:
-      obj.galleryDefaultOverrides && typeof obj.galleryDefaultOverrides === 'object'
-        ? (obj.galleryDefaultOverrides as Record<string, GalleryItem>)
         : {},
   };
 }
@@ -105,32 +76,10 @@ function writeCachedMatchesDataset(dataset: MatchesAdminDataset): void {
   }
 }
 
-function readCachedGalleryDataset(): GalleryAdminDataset | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem(CACHE_GALLERY_DATASET_KEY);
-    if (!raw) return null;
-    return normalizeGalleryDataset(JSON.parse(raw));
-  } catch {
-    return null;
-  }
-}
-
-function writeCachedGalleryDataset(dataset: GalleryAdminDataset): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(CACHE_GALLERY_DATASET_KEY, JSON.stringify(dataset));
-  } catch {
-    // Ignore storage quota errors
-  }
-}
-
 interface AdminDataContextValue {
   customMatches: MatchItem[];
   defaultMatchOverrides: Record<string, MatchItem>;
   resultOverrides: Record<string, MatchResultPayload>;
-  galleryCustomItems: GalleryItem[];
-  galleryDefaultOverrides: Record<string, GalleryItem>;
   saveCustomMatch: (match: MatchItem) => Promise<CloudWriteResult>;
   updateMatchSchedule: (match: MatchItem) => Promise<CloudWriteResult>;
   removeCustomMatch: (match: MatchItem) => Promise<CloudWriteResult>;
@@ -139,17 +88,6 @@ interface AdminDataContextValue {
     result: MatchResultPayload
   ) => Promise<CloudWriteResult>;
   removeMatchResult: (match: MatchItem) => Promise<CloudWriteResult>;
-  saveGalleryItems: (items: GalleryItem[]) => Promise<CloudWriteResult>;
-  updateGalleryItem: (
-    item: GalleryItem,
-    patch: {
-      title: string;
-      category: GalleryItem['category'];
-      caption: string;
-      date: string;
-    }
-  ) => Promise<CloudWriteResult>;
-  removeGalleryItem: (item: GalleryItem) => Promise<CloudWriteResult>;
 }
 
 const AdminDataContext = createContext<AdminDataContextValue | null>(null);
@@ -170,20 +108,12 @@ export default function AdminDataProvider({
   const [matchesDataset, setMatchesDataset] = useState<MatchesAdminDataset>(() =>
     createEmptyMatchesDataset()
   );
-  const [galleryDataset, setGalleryDataset] = useState<GalleryAdminDataset>(() =>
-    createEmptyGalleryDataset()
-  );
 
   const matchesRef = useRef<MatchesAdminDataset>(matchesDataset);
-  const galleryRef = useRef<GalleryAdminDataset>(galleryDataset);
   const lastMatchesSigRef = useRef<string>('');
-  const lastGallerySigRef = useRef<string>('');
   const lastMatchesFetchAtRef = useRef<number>(0);
-  const lastGalleryFetchAtRef = useRef<number>(0);
   const lastMatchesMutationAtRef = useRef<number>(0);
-  const lastGalleryMutationAtRef = useRef<number>(0);
   const matchesMutationSeqRef = useRef<number>(0);
-  const galleryMutationSeqRef = useRef<number>(0);
 
   const applyMatchesDataset = useCallback((next: MatchesAdminDataset) => {
     const normalized = normalizeMatchesDataset(next);
@@ -193,17 +123,6 @@ export default function AdminDataProvider({
       matchesRef.current = normalized;
       setMatchesDataset(normalized);
       writeCachedMatchesDataset(normalized);
-    }
-  }, []);
-
-  const applyGalleryDataset = useCallback((next: GalleryAdminDataset) => {
-    const normalized = normalizeGalleryDataset(next);
-    const sig = JSON.stringify(normalized);
-    if (sig !== lastGallerySigRef.current) {
-      lastGallerySigRef.current = sig;
-      galleryRef.current = normalized;
-      setGalleryDataset(normalized);
-      writeCachedGalleryDataset(normalized);
     }
   }, []);
 
@@ -234,33 +153,6 @@ export default function AdminDataProvider({
     [applyMatchesDataset]
   );
 
-  const fetchGalleryDataset = useCallback(
-    async (force = false) => {
-      const now = Date.now();
-      if (!force && now - lastGalleryFetchAtRef.current < 300000) return;
-      if (!force && now - lastGalleryMutationAtRef.current < 10000) return;
-      lastGalleryFetchAtRef.current = now;
-      const startSeq = galleryMutationSeqRef.current;
-
-      try {
-        const res = await fetch(`/api/gallery-data?t=${now}`, { cache: 'no-store' });
-        if (!res.ok) return;
-        const json = (await res.json()) as GalleryAdminDataset;
-        if (startSeq !== galleryMutationSeqRef.current) return;
-        if (json && (Array.isArray(json.galleryCustomItems) || json.galleryDefaultOverrides)) {
-          const incomingTs = Date.parse(json.updatedAt || '') || 0;
-          const currentTs = Date.parse(galleryRef.current.updatedAt || '') || 0;
-          if (currentTs === 0 || (incomingTs > 0 && incomingTs >= currentTs)) {
-            applyGalleryDataset(json);
-          }
-        }
-      } catch {
-        // Keep current gallery dataset if offline
-      }
-    },
-    [applyGalleryDataset]
-  );
-
   useEffect(() => {
     let cancelled = false;
 
@@ -271,11 +163,7 @@ export default function AdminDataProvider({
       if (cachedMatches) {
         applyMatchesDataset(cachedMatches);
       }
-      const cachedGallery = readCachedGalleryDataset();
-      if (cachedGallery) {
-        applyGalleryDataset(cachedGallery);
-      }
-      await Promise.all([fetchMatchesDataset(true), fetchGalleryDataset(true)]);
+      await fetchMatchesDataset(true);
     };
 
     void bootstrap();
@@ -283,7 +171,6 @@ export default function AdminDataProvider({
     const handleFocusOrVisibility = () => {
       if (document.visibilityState === 'visible') {
         void fetchMatchesDataset(false);
-        void fetchGalleryDataset(false);
       }
     };
 
@@ -301,7 +188,7 @@ export default function AdminDataProvider({
       document.removeEventListener('visibilitychange', handleFocusOrVisibility);
       window.clearInterval(intervalId);
     };
-  }, [applyMatchesDataset, applyGalleryDataset, fetchMatchesDataset, fetchGalleryDataset]);
+  }, [applyMatchesDataset, fetchMatchesDataset]);
 
   const mutateMatches = useCallback(
     async (
@@ -350,107 +237,6 @@ export default function AdminDataProvider({
       }
     },
     [applyMatchesDataset]
-  );
-
-  const mutateGallery = useCallback(
-    async (
-      payload: Record<string, unknown>,
-      optimisticUpdater: (prev: GalleryAdminDataset) => GalleryAdminDataset
-    ): Promise<CloudWriteResult> => {
-      const prevSnapshot = galleryRef.current;
-      const mySeq = ++galleryMutationSeqRef.current;
-      const optimisticNext = {
-        ...optimisticUpdater(prevSnapshot),
-        updatedAt: prevSnapshot.updatedAt,
-      };
-      lastGalleryMutationAtRef.current = Date.now();
-      applyGalleryDataset(optimisticNext);
-
-      try {
-        const res = await fetch('/api/gallery-data', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-        if (!res.ok) {
-          if (galleryMutationSeqRef.current === mySeq) {
-            applyGalleryDataset(prevSnapshot);
-          }
-          const errJson = (await res.json().catch(() => ({}))) as { error?: string };
-          return {
-            syncedToCloud: false,
-            errorMessage: errJson.error || 'Gagal menyimpan foto galeri ke server.',
-          };
-        }
-
-        const json = (await res.json().catch(() => ({}))) as {
-          updatedAt?: string;
-          items?: GalleryItem[];
-          updatedItem?: GalleryItem;
-          removedId?: string;
-        };
-        const baseState =
-          galleryMutationSeqRef.current === mySeq ? prevSnapshot : galleryRef.current;
-        const nextUpdatedAt = json.updatedAt || baseState.updatedAt || '';
-
-        if (Array.isArray(json.items)) {
-          const savedIds = new Set(json.items.map((g) => g.id));
-          applyGalleryDataset({
-            ...baseState,
-            updatedAt: nextUpdatedAt,
-            galleryCustomItems: [
-              ...json.items,
-              ...baseState.galleryCustomItems.filter((g) => !savedIds.has(g.id)),
-            ],
-          });
-        } else if (json.updatedItem) {
-          const updated = json.updatedItem;
-          if (updated.isCustom) {
-            const exists = baseState.galleryCustomItems.some(
-              (g) => g.id === updated.id
-            );
-            applyGalleryDataset({
-              ...baseState,
-              updatedAt: nextUpdatedAt,
-              galleryCustomItems: exists
-                ? baseState.galleryCustomItems.map((g) =>
-                    g.id === updated.id ? updated : g
-                  )
-                : [updated, ...baseState.galleryCustomItems],
-            });
-          } else {
-            applyGalleryDataset({
-              ...baseState,
-              updatedAt: nextUpdatedAt,
-              galleryDefaultOverrides: {
-                ...baseState.galleryDefaultOverrides,
-                [updated.id]: { ...updated, isCustom: false },
-              },
-            });
-          }
-        } else if (json.removedId) {
-          applyGalleryDataset({
-            ...baseState,
-            updatedAt: nextUpdatedAt,
-            galleryCustomItems: baseState.galleryCustomItems.filter(
-              (g) => g.id !== json.removedId
-            ),
-          });
-        }
-
-        lastGalleryMutationAtRef.current = Date.now();
-        return { syncedToCloud: true };
-      } catch {
-        if (galleryMutationSeqRef.current === mySeq) {
-          applyGalleryDataset(prevSnapshot);
-        }
-        return {
-          syncedToCloud: false,
-          errorMessage: 'Koneksi ke server gagal. Perubahan galeri tidak tersimpan.',
-        };
-      }
-    },
-    [applyGalleryDataset]
   );
 
   const saveCustomMatch = useCallback(
@@ -586,98 +372,15 @@ export default function AdminDataProvider({
     [mutateMatches]
   );
 
-  const saveGalleryItems = useCallback(
-    (items: GalleryItem[]) => {
-      return mutateGallery(
-        { action: 'saveGalleryItems', items },
-        (prev) => {
-          const newIds = new Set(items.map((g) => g.id));
-          return {
-            ...prev,
-            galleryCustomItems: [
-              ...items.map((g) => ({ ...g, isCustom: true })),
-              ...prev.galleryCustomItems.filter((g) => !newIds.has(g.id)),
-            ],
-          };
-        }
-      );
-    },
-    [mutateGallery]
-  );
-
-  const updateGalleryItem = useCallback(
-    (
-      item: GalleryItem,
-      patch: {
-        title: string;
-        category: GalleryItem['category'];
-        caption: string;
-        date: string;
-      }
-    ) => {
-      return mutateGallery(
-        { action: 'updateGalleryItem', item, patch },
-        (prev) => {
-          const updatedItem: GalleryItem = {
-            ...item,
-            title: patch.title,
-            category: patch.category,
-            caption: patch.caption,
-            date: patch.date,
-          };
-
-          if (item.isCustom) {
-            const exists = prev.galleryCustomItems.some((g) => g.id === item.id);
-            return {
-              ...prev,
-              galleryCustomItems: exists
-                ? prev.galleryCustomItems.map((g) =>
-                    g.id === item.id ? updatedItem : g
-                  )
-                : [updatedItem, ...prev.galleryCustomItems],
-            };
-          }
-
-          return {
-            ...prev,
-            galleryDefaultOverrides: {
-              ...prev.galleryDefaultOverrides,
-              [item.id]: { ...updatedItem, isCustom: false },
-            },
-          };
-        }
-      );
-    },
-    [mutateGallery]
-  );
-
-  const removeGalleryItem = useCallback(
-    (item: GalleryItem) => {
-      return mutateGallery(
-        { action: 'removeGalleryItem', itemId: item.id },
-        (prev) => ({
-          ...prev,
-          galleryCustomItems: prev.galleryCustomItems.filter((g) => g.id !== item.id),
-        })
-      );
-    },
-    [mutateGallery]
-  );
-
   const contextValue: AdminDataContextValue = {
     customMatches: matchesDataset.customMatches,
     defaultMatchOverrides: matchesDataset.defaultMatchOverrides,
     resultOverrides: matchesDataset.resultOverrides,
-    galleryCustomItems: galleryDataset.galleryCustomItems,
-    galleryDefaultOverrides: galleryDataset.galleryDefaultOverrides,
     saveCustomMatch,
     updateMatchSchedule,
     removeCustomMatch,
     saveMatchResult,
     removeMatchResult,
-    saveGalleryItems,
-    updateGalleryItem,
-    removeGalleryItem,
   };
 
   return (

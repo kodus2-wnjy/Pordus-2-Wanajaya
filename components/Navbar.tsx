@@ -12,10 +12,9 @@ import {
   PlusCircle,
   Pencil,
   ClipboardEdit,
-  Upload,
 } from 'lucide-react';
 
-export type AdminMenuAction = 'jadwal' | 'edit-jadwal' | 'hasil' | 'galeri';
+export type AdminMenuAction = 'jadwal' | 'edit-jadwal' | 'hasil';
 
 interface NavbarProps {
   onOpenScheduleModal: () => void;
@@ -64,7 +63,6 @@ export default function Navbar({
     { label: 'Cabang Lomba', href: '#cabang-lomba' },
     { label: 'Jadwal & Hasil', href: '#jadwal' },
     { label: 'Peraturan', href: '#peraturan' },
-    { label: 'Galeri', href: '#galeri' },
   ];
 
   const handleSelectAdminAction = (action: AdminMenuAction) => {
@@ -171,15 +169,6 @@ export default function Navbar({
                       <ClipboardEdit className="w-4 h-4 text-emerald-400 shrink-0" />
                       <span>Input / Edit Hasil</span>
                     </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => handleSelectAdminAction('galeri')}
-                      className="w-full min-h-[42px] px-3 py-2 rounded-xl text-left text-xs font-semibold text-slate-200 hover:text-white hover:bg-white/10 transition-colors flex items-center gap-2.5 cursor-pointer"
-                    >
-                      <Upload className="w-4 h-4 text-sky-400 shrink-0" />
-                      <span>Upload Foto Galeri</span>
-                    </button>
                     <div className="pt-1 mt-1 border-t border-white/10">
                       <button
                         type="button"
@@ -283,18 +272,10 @@ export default function Navbar({
                   <button
                     type="button"
                     onClick={() => handleSelectAdminAction('hasil')}
-                    className="min-h-[44px] py-2.5 px-3 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="col-span-2 min-h-[44px] py-2.5 px-3 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <ClipboardEdit className="w-3.5 h-3.5 shrink-0" />
-                    <span>Input Hasil</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSelectAdminAction('galeri')}
-                    className="min-h-[44px] py-2.5 px-3 rounded-xl bg-sky-500/15 border border-sky-400/30 text-xs font-semibold text-sky-200 hover:bg-sky-500/25 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <Upload className="w-3.5 h-3.5 shrink-0" />
-                    <span>Upload Galeri</span>
+                    <span>Input / Edit Hasil</span>
                   </button>
                 </div>
                 <button

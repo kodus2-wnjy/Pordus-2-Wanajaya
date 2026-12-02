@@ -73,16 +73,6 @@ export interface RWStanding {
   points: number;
 }
 
-export interface GalleryItem {
-  id: string;
-  title: string;
-  category: 'Bulutangkis' | 'Bola Voli' | 'Tenis Meja' | 'Futsal Anak' | 'Seremoni';
-  imageUrl: string;
-  caption: string;
-  date: string;
-  isCustom?: boolean;
-}
-
 export const RW_LOGOS: Record<string, { name: string; logo: string }> = {
   'RW 013': {
     name: 'Vila Mutiara Jaya',
@@ -380,57 +370,6 @@ export const MATCHES_SCHEDULE: MatchItem[] = [
       { partai: 2, label: 'Ganda 2', pairA: '', pairB: '', scoreA: 0, scoreB: 0 },
       { partai: 3, label: 'Ganda 3', pairA: '', pairB: '', scoreA: 0, scoreB: 0 },
     ],
-  },
-];
-
-export const GALLERY_ITEMS: GalleryItem[] = [
-  {
-    id: 'g1',
-    title: 'Penyerahan Piala Bergilir Juara Umum',
-    category: 'Seremoni',
-    imageUrl: '/images/trophy_ceremony_pordus_1792865216253.jpg',
-    caption: 'Momen sakral penyerahan trofi bergilir Kepala Dusun II Wanajaya kepada kontingen juara umum.',
-    date: '15/11/2026',
-  },
-  {
-    id: 'g2',
-    title: 'Smash Tajam Partai Puncak Bulutangkis',
-    category: 'Bulutangkis',
-    imageUrl: '/images/badminton_action_pordus_1792865214621.jpg',
-    caption: 'Aksi atlet ganda bulutangkis saat melepaskan jumping smash penentu match point di babak final.',
-    date: '21/11/2026',
-  },
-  {
-    id: 'g3',
-    title: 'Serangan Blokade Udara Bola Voli',
-    category: 'Bola Voli',
-    imageUrl: '/images/volleyball_action_pordus_1792865214031.jpg',
-    caption: 'Duel sengit di atas net antara spiker dan dua blocker tim voli dalam tensi kompetisi tinggi.',
-    date: '15/11/2026',
-  },
-  {
-    id: 'g4',
-    title: 'Rally Cepat Tenis Meja Perebutan Perunggu',
-    category: 'Tenis Meja',
-    imageUrl: '/images/table_tennis_pordus_1792865216315.jpg',
-    caption: 'Konsentrasi dan refleks kilat atlet tenis meja menyambut pukulan forehand loop top-spin.',
-    date: '21/11/2026',
-  },
-  {
-    id: 'g5',
-    title: 'Euforia Lapangan dan Gemuruh Supporter',
-    category: 'Seremoni',
-    imageUrl: '/images/hero_pordus_sports_1792865214551.jpg',
-    caption: 'Sorak sorai warga memadati tribun menghidupkan semangat sportivitas persaudaraan.',
-    date: '15/11/2026',
-  },
-  {
-    id: 'g6',
-    title: 'Aksi Lincah Turnamen Futsal Anak',
-    category: 'Futsal Anak',
-    imageUrl: '/images/futsal_anak_pordus_1794727648397.jpg',
-    caption: 'Semangat juang talenta muda U-12 antar RW menunjukkan teknik dribble dan kerja sama tim.',
-    date: '21/11/2026',
   },
 ];
 

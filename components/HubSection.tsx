@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -59,6 +59,7 @@ interface SportStandingRow {
   ga: number;
   gf: number;
   gd: number;
+  partaiPointDiff: number;
   points: number;
 }
 
@@ -98,6 +99,53 @@ function getMatchSetScores(m: MatchItem): { scoreA: number; scoreB: number } {
   return { scoreA: rawA, scoreB: rawB };
 }
 
+function getMatchPartaiPointDiff(m: MatchItem): { diffA: number; diffB: number } {
+  if (m.sport === 'Bola Voli' && Array.isArray(m.sets) && m.sets.length > 0) {
+    let diffA = 0;
+    let hasPoints = false;
+    m.sets.forEach((s) => {
+      const a = Number(s.scoreA) || 0;
+      const b = Number(s.scoreB) || 0;
+      if (a > 0 || b > 0) hasPoints = true;
+      diffA += a - b;
+    });
+    if (hasPoints) return { diffA, diffB: -diffA };
+  }
+  if (
+    m.sport === 'Bulu Tangkis' &&
+    Array.isArray(m.badmintonDoubles) &&
+    m.badmintonDoubles.length > 0
+  ) {
+    let diffA = 0;
+    let hasPoints = false;
+    m.badmintonDoubles.forEach((d) => {
+      const a = Number(d.scoreA) || 0;
+      const b = Number(d.scoreB) || 0;
+      if (a > 0 || b > 0) hasPoints = true;
+      diffA += a - b;
+    });
+    if (hasPoints) return { diffA, diffB: -diffA };
+  }
+  if (
+    m.sport === 'Tenis Meja' &&
+    Array.isArray(m.tableTennisMatches) &&
+    m.tableTennisMatches.length > 0
+  ) {
+    let diffA = 0;
+    let hasPoints = false;
+    m.tableTennisMatches.forEach((p) => {
+      const a = Number(p.scoreA) || 0;
+      const b = Number(p.scoreB) || 0;
+      if (a > 0 || b > 0) hasPoints = true;
+      diffA += a - b;
+    });
+    if (hasPoints) return { diffA, diffB: -diffA };
+  }
+  const { scoreA, scoreB } = getMatchSetScores(m);
+  const diffA = scoreA - scoreB;
+  return { diffA, diffB: -diffA };
+}
+
 function buildSportStandings(
   matches: MatchItem[],
   seedAllRwsWhenEmpty = false
@@ -116,6 +164,7 @@ function buildSportStandings(
         ga: 0,
         gf: 0,
         gd: 0,
+        partaiPointDiff: 0,
         points: 0,
       });
     }
@@ -138,6 +187,7 @@ function buildSportStandings(
     if (m.status !== 'Selesai') return;
 
     const { scoreA, scoreB } = getMatchSetScores(m);
+    const { diffA, diffB } = getMatchPartaiPointDiff(m);
 
     rowA.played += 1;
     rowB.played += 1;
@@ -146,6 +196,9 @@ function buildSportStandings(
     rowA.gf += scoreB;
     rowB.ga += scoreB;
     rowB.gf += scoreA;
+
+    rowA.partaiPointDiff += diffA;
+    rowB.partaiPointDiff += diffB;
 
     if (m.winner === m.teamA.rw) {
       rowA.won += 1;
@@ -181,6 +234,7 @@ function buildSportStandings(
       b.points - a.points ||
       b.ga - a.ga ||
       b.gd - a.gd ||
+      b.partaiPointDiff - a.partaiPointDiff ||
       b.won - a.won ||
       a.rw.localeCompare(b.rw)
   );
@@ -360,8 +414,16 @@ function buildFutsalTopScorers(matches: MatchItem[]): FutsalTopScorerRow[] {
     );
 }
 
+const TOP_SCORERS_PER_PAGE = 5;
+
 function FutsalTopScorersCard({ scorers }: { scorers: FutsalTopScorerRow[] }) {
+  const [currentPage, setCurrentPage] = useState(1);
   const totalGoals = scorers.reduce((sum, item) => sum + item.goals, 0);
+  const totalPages = Math.max(1, Math.ceil(scorers.length / TOP_SCORERS_PER_PAGE));
+  const safePage = Math.min(Math.max(1, currentPage), totalPages);
+  const startIndex = (safePage - 1) * TOP_SCORERS_PER_PAGE;
+  const visibleScorers = scorers.slice(startIndex, startIndex + TOP_SCORERS_PER_PAGE);
+  const endDisplay = Math.min(startIndex + TOP_SCORERS_PER_PAGE, scorers.length);
 
   return (
     <div className="pt-4 border-t border-white/10 space-y-3">
@@ -384,70 +446,93 @@ function FutsalTopScorersCard({ scorers }: { scorers: FutsalTopScorerRow[] }) {
           Belum ada pencetak gol tercatat. Daftar top skor akan otomatis muncul saat hasil pertandingan Futsal Anak diinput.
         </div>
       ) : (
-        <div className="rounded-xl border border-white/10 overflow-hidden bg-white/[0.02]">
-          <div className="grid grid-cols-[2rem_1fr_auto] sm:grid-cols-[2.5rem_1fr_auto] items-center gap-2 px-3 py-2 bg-white/5 border-b border-white/10 text-[11px] font-semibold uppercase text-slate-400">
-            <span className="text-center">#</span>
-            <span>Pemain &amp; Kontingen RW</span>
-            <span className="text-right">Gol</span>
-          </div>
-          <div className="divide-y divide-white/5">
-            {scorers.map((scorer, idx) => (
-              <div
-                key={scorer.key}
-                className={`grid grid-cols-[2rem_1fr_auto] sm:grid-cols-[2.5rem_1fr_auto] items-center gap-2 px-3 py-2.5 text-xs ${
-                  idx === 0 ? 'bg-amber-500/[0.06]' : ''
-                }`}
-              >
-                <div className="flex items-center justify-center tabular-nums">
-                  {idx === 0 ? (
-                    <span className="w-6 h-6 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40 flex items-center justify-center font-extrabold text-[11px]">
-                      1
-                    </span>
-                  ) : idx === 1 ? (
-                    <span className="w-6 h-6 rounded-full bg-slate-400/20 text-slate-200 border border-slate-400/40 flex items-center justify-center font-extrabold text-[11px]">
-                      2
-                    </span>
-                  ) : idx === 2 ? (
-                    <span className="w-6 h-6 rounded-full bg-amber-700/20 text-amber-500 border border-amber-700/40 flex items-center justify-center font-extrabold text-[11px]">
-                      3
-                    </span>
-                  ) : (
-                    <span className="font-bold text-slate-400">{idx + 1}</span>
-                  )}
-                </div>
+        <div className="space-y-3">
+          <div className="rounded-xl border border-white/10 overflow-hidden bg-white/[0.02]">
+            <div className="grid grid-cols-[2rem_1fr_auto] sm:grid-cols-[2.5rem_1fr_auto] items-center gap-2 px-3 py-2 bg-white/5 border-b border-white/10 text-[11px] font-semibold uppercase text-slate-400">
+              <span className="text-center">#</span>
+              <span>Pemain &amp; Kontingen RW</span>
+              <span className="text-right">Gol</span>
+            </div>
+            <div className="divide-y divide-white/5">
+              {visibleScorers.map((scorer, idx) => {
+                const rank = startIndex + idx + 1;
+                return (
+                  <div
+                    key={scorer.key}
+                    className={`grid grid-cols-[2rem_1fr_auto] sm:grid-cols-[2.5rem_1fr_auto] items-center gap-2 px-3 py-2.5 text-xs ${
+                      rank === 1 ? 'bg-amber-500/[0.06]' : ''
+                    }`}
+                  >
+                    <div className="flex items-center justify-center tabular-nums">
+                      {rank === 1 ? (
+                        <span className="w-6 h-6 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40 flex items-center justify-center font-extrabold text-[11px]">
+                          1
+                        </span>
+                      ) : rank === 2 ? (
+                        <span className="w-6 h-6 rounded-full bg-slate-400/20 text-slate-200 border border-slate-400/40 flex items-center justify-center font-extrabold text-[11px]">
+                          2
+                        </span>
+                      ) : rank === 3 ? (
+                        <span className="w-6 h-6 rounded-full bg-amber-700/20 text-amber-500 border border-amber-700/40 flex items-center justify-center font-extrabold text-[11px]">
+                          3
+                        </span>
+                      ) : (
+                        <span className="font-bold text-slate-400">{rank}</span>
+                      )}
+                    </div>
 
-                <div className="min-w-0 flex items-center gap-2.5">
-                  {scorer.logo ? (
-                    <div className="w-6 h-6 rounded bg-white p-0.5 border border-white/20 shrink-0 overflow-hidden">
-                      <RwLogoImage
-                        src={scorer.logo}
-                        alt={`Logo ${scorer.rw}`}
-                        size={24}
-                        className="w-full h-full object-contain"
-                      />
+                    <div className="min-w-0 flex items-center gap-2.5">
+                      {scorer.logo ? (
+                        <div className="w-6 h-6 rounded bg-white p-0.5 border border-white/20 shrink-0 overflow-hidden">
+                          <RwLogoImage
+                            src={scorer.logo}
+                            alt={`Logo ${scorer.rw}`}
+                            size={24}
+                            className="w-full h-full object-contain"
+                          />
+                        </div>
+                      ) : (
+                        <div className="w-6 h-6 rounded bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
+                          <Shield className="w-3.5 h-3.5 text-emerald-400" />
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <p className="font-bold text-white truncate">{scorer.playerName}</p>
+                        <p className="text-[11px] text-slate-400 truncate">
+                          {scorer.rw}
+                          {scorer.matchesCount > 1 ? ` · ${scorer.matchesCount} laga` : ''}
+                        </p>
+                      </div>
                     </div>
-                  ) : (
-                    <div className="w-6 h-6 rounded bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
-                      <Shield className="w-3.5 h-3.5 text-emerald-400" />
+
+                    <div className="text-right tabular-nums shrink-0">
+                      <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 font-extrabold text-emerald-300 text-xs">
+                        {scorer.goals} Gol
+                      </span>
                     </div>
-                  )}
-                  <div className="min-w-0">
-                    <p className="font-bold text-white truncate">{scorer.playerName}</p>
-                    <p className="text-[11px] text-slate-400 truncate">
-                      {scorer.rw}
-                      {scorer.matchesCount > 1 ? ` · ${scorer.matchesCount} laga` : ''}
-                    </p>
                   </div>
-                </div>
-
-                <div className="text-right tabular-nums shrink-0">
-                  <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 font-extrabold text-emerald-300 text-xs">
-                    {scorer.goals} Gol
-                  </span>
-                </div>
-              </div>
-            ))}
+                );
+              })}
+            </div>
           </div>
+
+          <CompactPagination
+            currentPage={safePage}
+            totalPages={totalPages}
+            onPageChange={setCurrentPage}
+            ariaLabel="Pagination daftar pencetak gol"
+            prevAriaLabel="Daftar pencetak gol halaman sebelumnya"
+            nextAriaLabel="Daftar pencetak gol halaman selanjutnya"
+            info={
+              <>
+                <span className="font-semibold text-slate-200">
+                  {startIndex + 1}–{endDisplay}
+                </span>{' '}
+                dari {scorers.length} pemain
+              </>
+            }
+            className="pt-3"
+          />
         </div>
       )}
     </div>
@@ -590,6 +675,32 @@ export default function HubSection({
     setInternalTab(tab);
     onTabChange?.(tab);
   };
+
+  const tabsScrollRef = useRef<HTMLDivElement | null>(null);
+  const tabButtonRefs = useRef<Record<HubTab, HTMLButtonElement | null>>({
+    jadwal: null,
+    hasil: null,
+    klasemen: null,
+    bagan: null,
+  });
+  const isInitialTabMount = useRef(true);
+
+  useEffect(() => {
+    if (isInitialTabMount.current) {
+      isInitialTabMount.current = false;
+      return;
+    }
+    const container = tabsScrollRef.current;
+    const btn = tabButtonRefs.current[activeTab];
+    if (!container || !btn) return;
+    if (container.scrollWidth <= container.clientWidth) return;
+    const targetLeft =
+      btn.offsetLeft - container.clientWidth / 2 + btn.offsetWidth / 2;
+    container.scrollTo({
+      left: Math.max(0, targetLeft),
+      behavior: 'smooth',
+    });
+  }, [activeTab]);
 
   const [sportFilter, setSportFilter] = useState<string>('Semua');
   const [categoryFilter, setCategoryFilter] = useState<'Semua' | 'Putra' | 'Putri'>('Semua');
@@ -988,47 +1099,81 @@ export default function HubSection({
           
           {/* Segmented Control Filter Tabs */}
           <div className="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3.5 sm:gap-4 border-b border-white/10 pb-4 sm:pb-6 mb-5 sm:mb-8">
-            <div className="grid grid-cols-2 sm:flex items-center gap-1.5 p-1.5 rounded-2xl bg-white/5 border border-white/10 w-full xl:w-auto">
-              <button
-                onClick={() => setActiveTab('jadwal')}
-                className={`min-h-[44px] px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                  activeTab === 'jadwal'
-                    ? 'bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 shadow-md font-bold'
-                    : 'text-slate-300 hover:text-white hover:bg-white/5'
-                }`}
+            <div className="w-full xl:w-auto space-y-1.5">
+              <div
+                ref={tabsScrollRef}
+                role="tablist"
+                aria-label="Navigasi informasi turnamen"
+                className="flex items-center gap-1.5 p-1.5 rounded-2xl bg-white/5 border border-white/10 w-full xl:w-auto overflow-x-auto flex-nowrap snap-x snap-mandatory touch-pan-x [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
               >
-                Jadwal Pertandingan
-              </button>
-              <button
-                onClick={() => setActiveTab('hasil')}
-                className={`min-h-[44px] px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                  activeTab === 'hasil'
-                    ? 'bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 shadow-md font-bold'
-                    : 'text-slate-300 hover:text-white hover:bg-white/5'
-                }`}
-              >
-                Hasil Pertandingan
-              </button>
-              <button
-                onClick={() => setActiveTab('klasemen')}
-                className={`min-h-[44px] px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                  activeTab === 'klasemen'
-                    ? 'bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 shadow-md font-bold'
-                    : 'text-slate-300 hover:text-white hover:bg-white/5'
-                }`}
-              >
-                Klasemen
-              </button>
-              <button
-                onClick={() => setActiveTab('bagan')}
-                className={`min-h-[44px] px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                  activeTab === 'bagan'
-                    ? 'bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 shadow-md font-bold'
-                    : 'text-slate-300 hover:text-white hover:bg-white/5'
-                }`}
-              >
-                Bagan Turnamen
-              </button>
+                <button
+                  ref={(el) => {
+                    tabButtonRefs.current.jadwal = el;
+                  }}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'jadwal'}
+                  onClick={() => setActiveTab('jadwal')}
+                  className={`min-h-[44px] px-3.5 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap shrink-0 snap-start cursor-pointer ${
+                    activeTab === 'jadwal'
+                      ? 'bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 shadow-md font-bold'
+                      : 'text-slate-300 hover:text-white hover:bg-white/5'
+                  }`}
+                >
+                  Jadwal Pertandingan
+                </button>
+                <button
+                  ref={(el) => {
+                    tabButtonRefs.current.hasil = el;
+                  }}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'hasil'}
+                  onClick={() => setActiveTab('hasil')}
+                  className={`min-h-[44px] px-3.5 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap shrink-0 snap-start cursor-pointer ${
+                    activeTab === 'hasil'
+                      ? 'bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 shadow-md font-bold'
+                      : 'text-slate-300 hover:text-white hover:bg-white/5'
+                  }`}
+                >
+                  Hasil Pertandingan
+                </button>
+                <button
+                  ref={(el) => {
+                    tabButtonRefs.current.klasemen = el;
+                  }}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'klasemen'}
+                  onClick={() => setActiveTab('klasemen')}
+                  className={`min-h-[44px] px-3.5 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap shrink-0 snap-start cursor-pointer ${
+                    activeTab === 'klasemen'
+                      ? 'bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 shadow-md font-bold'
+                      : 'text-slate-300 hover:text-white hover:bg-white/5'
+                  }`}
+                >
+                  Klasemen
+                </button>
+                <button
+                  ref={(el) => {
+                    tabButtonRefs.current.bagan = el;
+                  }}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'bagan'}
+                  onClick={() => setActiveTab('bagan')}
+                  className={`min-h-[44px] px-3.5 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap shrink-0 snap-start cursor-pointer ${
+                    activeTab === 'bagan'
+                      ? 'bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 shadow-md font-bold'
+                      : 'text-slate-300 hover:text-white hover:bg-white/5'
+                  }`}
+                >
+                  Bagan Turnamen
+                </button>
+              </div>
+              <p className="sm:hidden text-[11px] text-slate-400 text-right pr-1">
+                Geser ke kanan untuk menu lainnya →
+              </p>
             </div>
 
             {/* Search Input & Admin-only Input Jadwal / Input Hasil Buttons */}

@@ -38,7 +38,6 @@ export default function Footer() {
             <a href="#cabang-lomba" className="py-1.5 hover:text-cyan-300 transition-colors">Cabang Lomba</a>
             <a href="#jadwal" className="py-1.5 hover:text-cyan-300 transition-colors">Jadwal & Hasil</a>
             <a href="#peraturan" className="py-1.5 hover:text-cyan-300 transition-colors">Peraturan</a>
-            <a href="#galeri" className="py-1.5 hover:text-cyan-300 transition-colors">Galeri</a>
           </nav>
 
           {/* Scroll to top */}

@@ -11,7 +11,7 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 
 export const metadata: Metadata = {
   title: 'PORDUS 2 WANAJAYA KE-IV 2026 | Turnamen Olahraga Antar RW Cibitung',
-  description: 'Portal Resmi PORDUS 2 WANAJAYA KE-IV 2026. Turnamen Olahraga Antar RW Dusun II Wanajaya Cibitung. Jadwal, Hasil Pertandingan, Peraturan, Bagan Turnamen, Klasemen Medali, & Galeri.',
+  description: 'Portal Resmi PORDUS 2 WANAJAYA KE-IV 2026. Turnamen Olahraga Antar RW Dusun II Wanajaya Cibitung. Jadwal, Hasil Pertandingan, Peraturan, Bagan Turnamen, & Klasemen Medali.',
   openGraph: {
     title: 'PORDUS 2 WANAJAYA KE-IV 2026 | Turnamen Olahraga Antar RW',
     description: 'Ajang pesta olahraga tahunan mempertemukan atlet dari 12 RW Dusun II Wanajaya Cibitung.',

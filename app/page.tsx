@@ -7,7 +7,6 @@ import About from '@/components/About';
 import SportsCategories from '@/components/SportsCategories';
 import HubSection, { HubTab } from '@/components/HubSection';
 import RulesSection from '@/components/RulesSection';
-import Gallery from '@/components/Gallery';
 import VenueAndContact from '@/components/VenueAndContact';
 import CommentSection from '@/components/CommentSection';
 import CommitteeStructure from '@/components/CommitteeStructure';
@@ -23,7 +22,6 @@ function HomePageContent() {
   const [loginModalOpen, setLoginModalOpen] = useState(false);
   const [pendingAdminAction, setPendingAdminAction] = useState<AdminMenuAction | null>(null);
   const [adminPanel, setAdminPanel] = useState<'none' | 'jadwal' | 'edit-jadwal' | 'hasil'>('none');
-  const [galleryUploadOpen, setGalleryUploadOpen] = useState(false);
   const { isAdmin, login, logout } = useAdminAuth();
 
   const scrollToSection = (sectionId: string) => {
@@ -55,9 +53,6 @@ function HomePageContent() {
     } else if (action === 'hasil') {
       setAdminPanel('hasil');
       scrollToHubTab('hasil');
-    } else if (action === 'galeri') {
-      setGalleryUploadOpen(true);
-      scrollToSection('galeri');
     }
   };
 
@@ -70,7 +65,6 @@ function HomePageContent() {
 
   const handleLogoutAdmin = () => {
     setAdminPanel('none');
-    setGalleryUploadOpen(false);
     logout();
   };
 
@@ -81,9 +75,7 @@ function HomePageContent() {
         ? 'Masuk sebagai admin untuk mengedit Jadwal Pertandingan.'
         : pendingAdminAction === 'hasil'
           ? 'Masuk sebagai admin untuk membuka Form Input Hasil Pertandingan.'
-          : pendingAdminAction === 'galeri'
-            ? 'Masuk sebagai admin untuk mengunggah foto ke Galeri.'
-            : 'Masuk sebagai panitia admin untuk mengelola input & edit jadwal, hasil pertandingan, dan galeri.';
+          : 'Masuk sebagai panitia admin untuk mengelola input & edit jadwal dan hasil pertandingan.';
 
   return (
     <div className="relative min-h-screen bg-[#070913] text-slate-100 flex flex-col pb-20 md:pb-0 selection:bg-cyan-500/30 selection:text-cyan-200">
@@ -128,15 +120,7 @@ function HomePageContent() {
         {/* Section 4: Peraturan Pertandingan */}
         <RulesSection />
 
-        {/* Section 5: Galeri Dokumentasi */}
-        <Gallery
-          isAdmin={isAdmin}
-          isUploadOpen={galleryUploadOpen}
-          onToggleUpload={setGalleryUploadOpen}
-          onRequestAdminLogin={() => handleRequestAdminLogin('galeri')}
-        />
-
-        {/* Section 6: Gelanggang & Kontak Panitia */}
+        {/* Section 5: Gelanggang & Kontak Panitia */}
         <VenueAndContact />
 
         {/* Section 7: Komentar & Dukungan Warga */}
