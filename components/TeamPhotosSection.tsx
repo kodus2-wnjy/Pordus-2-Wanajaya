@@ -272,27 +272,35 @@ async function compressImageFileToDataUrl(file: File): Promise<string> {
     el.src = dataUrl;
   });
 
-  const maxWidth = 1200;
-  const scale = img.width > maxWidth ? maxWidth / img.width : 1;
-  const width = Math.max(1, Math.round(img.width * scale));
-  const height = Math.max(1, Math.round(img.height * scale));
+  const maxWidths = [1080, 840, 640];
+  let result = '';
 
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) {
-    throw new Error('Gagal memproses gambar.');
-  }
-  ctx.drawImage(img, 0, 0, width, height);
+  for (const maxWidth of maxWidths) {
+    const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+    const width = Math.max(1, Math.round(img.width * scale));
+    const height = Math.max(1, Math.round(img.height * scale));
 
-  let quality = 0.82;
-  let result = canvas.toDataURL('image/jpeg', quality);
-  while (result.length > 700000 && quality > 0.4) {
-    quality -= 0.12;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('Gagal memproses gambar.');
+    }
+    ctx.drawImage(img, 0, 0, width, height);
+
+    let quality = 0.82;
     result = canvas.toDataURL('image/jpeg', quality);
+    while (result.length > 650000 && quality > 0.42) {
+      quality -= 0.12;
+      result = canvas.toDataURL('image/jpeg', quality);
+    }
+    if (result.length <= 650000) {
+      break;
+    }
   }
-  if (result.length > 850000) {
+
+  if (!result || result.length > 850000) {
     throw new Error('Ukuran gambar terlalu besar setelah dikompres. Pilih foto lain.');
   }
   return result;

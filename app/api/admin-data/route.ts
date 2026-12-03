@@ -223,7 +223,10 @@ function sanitizeTeamPhotoItem(raw: unknown): TeamPhotoItem | null {
   const obj = raw as Record<string, unknown>;
   const rawId = sanitizeId(obj.id);
   if (!rawId) return null;
-  const id = rawId.startsWith('teamphoto-') ? rawId : `teamphoto-${rawId}`;
+  const id = (rawId.startsWith('teamphoto-') ? rawId : `teamphoto-${rawId}`).slice(
+    0,
+    128
+  );
 
   const allowedSports: TeamPhotoItem['sport'][] = [
     'Bulu Tangkis',
@@ -614,6 +617,48 @@ async function persistResultToFirestore(
   });
 }
 
+async function persistTeamPhotoToFirestore(
+  photo: TeamPhotoItem
+): Promise<void> {
+  const fullDoc = teamPhotoToFirestoreDoc(photo);
+  try {
+    await firestoreUpsertDocument('gallery_items', photo.id, fullDoc, {
+      mustNotExist: true,
+    });
+    return;
+  } catch (err) {
+    if (!(err instanceof FirestoreAlreadyExistsError)) {
+      throw err;
+    }
+  }
+
+  const mutableFields = {
+    title: fullDoc.title,
+    category: fullDoc.category,
+    imageUrl: fullDoc.imageUrl,
+    caption: fullDoc.caption,
+    date: fullDoc.date,
+  };
+
+  try {
+    await firestoreUpsertDocument('gallery_items', photo.id, mutableFields, {
+      updateMaskPaths: ['title', 'category', 'imageUrl', 'caption', 'date'],
+      mustExist: true,
+    });
+  } catch (err) {
+    if (
+      !(err instanceof FirestorePermissionError) &&
+      !(err instanceof FirestoreNotFoundError)
+    ) {
+      throw err;
+    }
+    await firestoreDeleteDocument('gallery_items', photo.id);
+    await firestoreUpsertDocument('gallery_items', photo.id, fullDoc, {
+      mustNotExist: true,
+    });
+  }
+}
+
 type AdminMutationBody =
   | { action: 'saveCustomMatch'; match: MatchItem }
   | { action: 'updateMatchSchedule'; match: MatchItem }
@@ -830,12 +875,7 @@ export async function POST(req: NextRequest) {
               { status: 400 }
             );
           }
-          await firestoreUpsertDocument(
-            'gallery_items',
-            sanitizedPhoto.id,
-            teamPhotoToFirestoreDoc(sanitizedPhoto),
-            { mustNotExist: false }
-          );
+          await persistTeamPhotoToFirestore(sanitizedPhoto);
           const remaining = current.teamPhotos.filter((p) => p.id !== sanitizedPhoto.id);
           next = {
             ...current,

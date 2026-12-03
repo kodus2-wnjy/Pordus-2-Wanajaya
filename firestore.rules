@@ -141,14 +141,15 @@ service cloud.firestore {
       allow delete: if isValidId(matchId);
     }
 
-    // Public tournament gallery items (PII-free) - readable & schema-validated sync across all devices
+    // Public tournament team photos & gallery items (PII-free) - readable & schema-validated sync across all devices
     match /gallery_items/{itemId} {
       allow get: if isValidId(itemId);
       allow list: if true;
       allow create: if isValidId(itemId) && isValidGalleryPhoto(incoming()) && incoming().id == itemId;
       allow update: if isValidId(itemId) && isValidGalleryPhoto(incoming()) &&
         incoming().id == existing().id &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'caption', 'date']);
+        (!('createdAt' in existing()) || ('createdAt' in incoming() && incoming().createdAt == existing().createdAt)) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'imageUrl', 'caption', 'date']);
       allow delete: if isValidId(itemId);
     }
 
