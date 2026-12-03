@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import {
   Shield,
@@ -181,6 +181,7 @@ export default function MatchResultForm({
   );
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const hasUserEditedRef = useRef<boolean>(false);
 
   const selectedMatch = matches.find((m) => m.id === selectedMatchId) || startingMatch;
   const isVolleyball = selectedMatch?.sport === 'Bola Voli';
@@ -188,7 +189,53 @@ export default function MatchResultForm({
   const isTableTennis = selectedMatch?.sport === 'Tenis Meja';
   const isFutsal = selectedMatch?.sport === 'Futsal Anak';
 
+  const selectedMatchSig = selectedMatch
+    ? JSON.stringify({
+        id: selectedMatch.id,
+        status: selectedMatch.status,
+        scoreA: selectedMatch.teamA.score,
+        scoreB: selectedMatch.teamB.score,
+        winner: selectedMatch.winner,
+        sets: selectedMatch.sets,
+        badmintonDoubles: selectedMatch.badmintonDoubles,
+        tableTennisMatches: selectedMatch.tableTennisMatches,
+        futsalGoalScorers: selectedMatch.futsalGoalScorers,
+      })
+    : '';
+  const prevMatchSigRef = useRef<string>(selectedMatchSig);
+
+  useEffect(() => {
+    if (!selectedMatch || hasUserEditedRef.current) return;
+    if (selectedMatchSig === prevMatchSigRef.current) return;
+    prevMatchSigRef.current = selectedMatchSig;
+    setStatus(selectedMatch.status === 'Segera' ? 'Selesai' : selectedMatch.status);
+    setScoreA(String(selectedMatch.teamA.score ?? 0));
+    setScoreB(String(selectedMatch.teamB.score ?? 0));
+    setSets(
+      selectedMatch.sets && selectedMatch.sets.length > 0
+        ? selectedMatch.sets.map((s) => ({ ...s }))
+        : DEFAULT_SETS.map((s) => ({ ...s }))
+    );
+    setBadmintonDoubles(
+      selectedMatch.badmintonDoubles && selectedMatch.badmintonDoubles.length > 0
+        ? selectedMatch.badmintonDoubles.map((d) => ({ ...d }))
+        : DEFAULT_BADMINTON_DOUBLES.map((d) => ({ ...d }))
+    );
+    setTableTennisMatches(
+      selectedMatch.tableTennisMatches && selectedMatch.tableTennisMatches.length > 0
+        ? selectedMatch.tableTennisMatches.map((p) => ({ ...p }))
+        : DEFAULT_TABLE_TENNIS_MATCHES.map((p) => ({ ...p }))
+    );
+    setFutsalGoalScorers(
+      selectedMatch.futsalGoalScorers && selectedMatch.futsalGoalScorers.length > 0
+        ? selectedMatch.futsalGoalScorers.map((g) => ({ ...g }))
+        : []
+    );
+    setWinnerMode(deriveInitialWinnerMode(selectedMatch));
+  }, [selectedMatch, selectedMatchSig]);
+
   const handleSelectMatch = (nextId: string) => {
+    hasUserEditedRef.current = false;
     setSelectedMatchId(nextId);
     setErrorMessage('');
     const nextMatch = matches.find((m) => m.id === nextId);
@@ -224,6 +271,7 @@ export default function MatchResultForm({
     side: 'scoreA' | 'scoreB',
     rawValue: string
   ) => {
+    hasUserEditedRef.current = true;
     const nextVal = normalizeScoreInput(rawValue, 999);
     const updatedSets = sets.map((s) =>
       s.set === setNumber ? { ...s, [side]: nextVal } : s
@@ -264,6 +312,7 @@ export default function MatchResultForm({
     side: 'scoreA' | 'scoreB',
     rawValue: string
   ) => {
+    hasUserEditedRef.current = true;
     const nextVal = normalizeScoreInput(rawValue, 42);
     const updatedDoubles = badmintonDoubles.map((d) =>
       d.partai === partaiNumber ? { ...d, [side]: nextVal } : d
@@ -303,6 +352,7 @@ export default function MatchResultForm({
     side: 'pairA' | 'pairB',
     value: string
   ) => {
+    hasUserEditedRef.current = true;
     setBadmintonDoubles((prev) =>
       prev.map((d) => (d.partai === partaiNumber ? { ...d, [side]: value } : d))
     );
@@ -313,6 +363,7 @@ export default function MatchResultForm({
     side: 'scoreA' | 'scoreB',
     rawValue: string
   ) => {
+    hasUserEditedRef.current = true;
     const nextVal = normalizeScoreInput(rawValue, 999);
     const updatedMatches = tableTennisMatches.map((p) =>
       p.partai === partaiNumber ? { ...p, [side]: nextVal } : p
@@ -352,6 +403,7 @@ export default function MatchResultForm({
     side: 'playerA' | 'playerB',
     value: string
   ) => {
+    hasUserEditedRef.current = true;
     setTableTennisMatches((prev) =>
       prev.map((p) => (p.partai === partaiNumber ? { ...p, [side]: value } : p))
     );
@@ -371,6 +423,7 @@ export default function MatchResultForm({
   };
 
   const handleAddGoalScorer = () => {
+    hasUserEditedRef.current = true;
     const nextScorers: FutsalGoalScorer[] = [
       ...futsalGoalScorers,
       {
@@ -389,6 +442,7 @@ export default function MatchResultForm({
     id: string,
     patch: Partial<FutsalGoalScorer>
   ) => {
+    hasUserEditedRef.current = true;
     const nextScorers = futsalGoalScorers.map((g) =>
       g.id === id ? { ...g, ...patch } : g
     );
@@ -397,6 +451,7 @@ export default function MatchResultForm({
   };
 
   const handleRemoveGoalScorer = (id: string) => {
+    hasUserEditedRef.current = true;
     const nextScorers = futsalGoalScorers.filter((g) => g.id !== id);
     setFutsalGoalScorers(nextScorers);
     if (nextScorers.length > 0) {
@@ -573,7 +628,10 @@ export default function MatchResultForm({
             <select
               id="result-status-select"
               value={status}
-              onChange={(e) => setStatus(e.target.value as MatchItem['status'])}
+              onChange={(e) => {
+                hasUserEditedRef.current = true;
+                setStatus(e.target.value as MatchItem['status']);
+              }}
               className="w-full px-3.5 py-2.5 text-sm rounded-xl glass-input bg-[#0a0f24] text-white border border-white/15 focus:ring-2 focus:ring-emerald-400 cursor-pointer"
             >
               <option value="Selesai" className="bg-[#0a0f24] text-white">
@@ -624,9 +682,10 @@ export default function MatchResultForm({
                   onBlur={() => {
                     if (scoreA.trim() === '') setScoreA('0');
                   }}
-                  onChange={(e) =>
-                    setScoreA(e.target.value.replace(/^0+(?=\d)/, ''))
-                  }
+                  onChange={(e) => {
+                    hasUserEditedRef.current = true;
+                    setScoreA(e.target.value.replace(/^0+(?=\d)/, ''));
+                  }}
                   className="w-full px-3 py-2 text-center text-lg font-black rounded-xl glass-input bg-[#0a0f24] text-white border border-white/15 focus:ring-2 focus:ring-emerald-400 tabular-nums"
                   required
                 />
@@ -669,9 +728,10 @@ export default function MatchResultForm({
                   onBlur={() => {
                     if (scoreB.trim() === '') setScoreB('0');
                   }}
-                  onChange={(e) =>
-                    setScoreB(e.target.value.replace(/^0+(?=\d)/, ''))
-                  }
+                  onChange={(e) => {
+                    hasUserEditedRef.current = true;
+                    setScoreB(e.target.value.replace(/^0+(?=\d)/, ''));
+                  }}
                   className="w-full px-3 py-2 text-center text-lg font-black rounded-xl glass-input bg-[#0a0f24] text-white border border-white/15 focus:ring-2 focus:ring-emerald-400 tabular-nums"
                   required
                 />
@@ -1051,12 +1111,23 @@ export default function MatchResultForm({
                           id={`futsal-goals-${scorer.id}`}
                           type="number"
                           min={1}
-                          value={scorer.goals}
-                          onChange={(e) =>
+                          value={scorer.goals === 0 ? '' : scorer.goals}
+                          onChange={(e) => {
+                            const raw = e.target.value.replace(/[^\d]/g, '');
+                            if (raw === '') {
+                              handleUpdateGoalScorer(scorer.id, { goals: 0 });
+                              return;
+                            }
+                            const parsed = Number.parseInt(raw, 10);
                             handleUpdateGoalScorer(scorer.id, {
-                              goals: Math.max(1, Number.parseInt(e.target.value || '1', 10) || 1),
-                            })
-                          }
+                              goals: Number.isNaN(parsed) ? 0 : Math.min(99, parsed),
+                            });
+                          }}
+                          onBlur={() => {
+                            if (!scorer.goals || scorer.goals < 1) {
+                              handleUpdateGoalScorer(scorer.id, { goals: 1 });
+                            }
+                          }}
                           className="w-full px-2.5 py-2 text-center text-xs font-bold rounded-lg glass-input bg-[#0a0f24] text-white border border-white/15 focus:ring-2 focus:ring-emerald-400 tabular-nums"
                         />
                       </div>
@@ -1110,9 +1181,10 @@ export default function MatchResultForm({
             <select
               id="result-winner-select"
               value={winnerMode}
-              onChange={(e) =>
-                setWinnerMode(e.target.value as 'auto' | 'teamA' | 'teamB' | 'draw')
-              }
+              onChange={(e) => {
+                hasUserEditedRef.current = true;
+                setWinnerMode(e.target.value as 'auto' | 'teamA' | 'teamB' | 'draw');
+              }}
               className="w-full px-3.5 py-2.5 text-sm rounded-xl glass-input bg-[#0a0f24] text-white border border-white/15 focus:ring-2 focus:ring-emerald-400 cursor-pointer"
             >
               <option value="auto" className="bg-[#0a0f24] text-white">

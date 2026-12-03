@@ -28,10 +28,13 @@ export interface MatchesAdminDataset {
 
 const TMP_ADMIN_DATA_PATH = path.join(os.tmpdir(), 'pordus2-matches-data.json');
 const REPO_SEED_PATH = path.join(process.cwd(), 'data', 'admin-data-seed.json');
-const FIRESTORE_CACHE_TTL_MS = 5 * 60 * 1000;
+const FIRESTORE_CACHE_TTL_MS = 45 * 1000;
+
+export type DatasetSource = 'firestore' | 'fallback';
 
 interface AdminDataGlobalState {
   memoryDataset: MatchesAdminDataset | null;
+  lastAuthoritativeSource: DatasetSource;
   lastFirestoreSyncAt: number;
   mutationSeq: number;
   writeQueue: Promise<void>;
@@ -45,6 +48,7 @@ function getAdminState(): AdminDataGlobalState {
   if (!globalForAdminData.__pordusAdminDataState) {
     globalForAdminData.__pordusAdminDataState = {
       memoryDataset: null,
+      lastAuthoritativeSource: 'fallback',
       lastFirestoreSyncAt: 0,
       mutationSeq: 0,
       writeQueue: Promise.resolve(),
@@ -432,7 +436,7 @@ async function loadFromFirestore(): Promise<MatchesAdminDataset> {
   const [matchDocs, resultDocs, photoDocs] = await Promise.all([
     firestoreQueryCollection('custom_matches', 500),
     firestoreQueryCollection('match_results', 500),
-    firestoreQueryCollection('gallery_items', 100).catch(() => []),
+    firestoreQueryCollection('gallery_items', 100),
   ]);
 
   const customMatches: MatchItem[] = [];
@@ -479,7 +483,9 @@ async function loadFromFirestore(): Promise<MatchesAdminDataset> {
   };
 }
 
-async function getDataset(forceRefresh = false): Promise<MatchesAdminDataset> {
+async function getDataset(
+  forceRefresh = false
+): Promise<{ dataset: MatchesAdminDataset; source: DatasetSource }> {
   const state = getAdminState();
   const now = Date.now();
   if (
@@ -487,38 +493,50 @@ async function getDataset(forceRefresh = false): Promise<MatchesAdminDataset> {
     ((!forceRefresh && now - state.lastFirestoreSyncAt < FIRESTORE_CACHE_TTL_MS) ||
       isFirestoreReadQuotaBackedOff())
   ) {
-    return state.memoryDataset;
+    return {
+      dataset: state.memoryDataset,
+      source: state.lastAuthoritativeSource,
+    };
   }
 
   if (isFirestoreReadQuotaBackedOff()) {
     const fallback = await readLocalFallbackDataset();
     state.memoryDataset = fallback;
+    state.lastAuthoritativeSource = 'fallback';
     state.lastFirestoreSyncAt = now;
-    return fallback;
+    return { dataset: fallback, source: 'fallback' };
   }
 
   const startSeq = state.mutationSeq;
   try {
     const fresh = await loadFromFirestore();
     if (state.mutationSeq !== startSeq && state.memoryDataset) {
-      return state.memoryDataset;
+      return {
+        dataset: state.memoryDataset,
+        source: state.lastAuthoritativeSource,
+      };
     }
     state.memoryDataset = fresh;
+    state.lastAuthoritativeSource = 'firestore';
     state.lastFirestoreSyncAt = now;
     await writeLocalFallbackDataset(fresh);
-    return fresh;
+    return { dataset: fresh, source: 'firestore' };
   } catch (err) {
     if (!(err instanceof FirestoreQuotaError)) {
       console.warn('Firestore read fallback triggered for admin-data:', err);
     }
     if (state.memoryDataset) {
       state.lastFirestoreSyncAt = now;
-      return state.memoryDataset;
+      return {
+        dataset: state.memoryDataset,
+        source: state.lastAuthoritativeSource,
+      };
     }
     const fallback = await readLocalFallbackDataset();
     state.memoryDataset = fallback;
+    state.lastAuthoritativeSource = 'fallback';
     state.lastFirestoreSyncAt = now;
-    return fallback;
+    return { dataset: fallback, source: 'fallback' };
   }
 }
 
@@ -670,9 +688,9 @@ type AdminMutationBody =
 
 export async function GET(req: NextRequest) {
   const forceRefresh = req.nextUrl.searchParams.get('refresh') === '1';
-  const dataset = await getDataset(forceRefresh);
+  const { dataset, source } = await getDataset(forceRefresh);
   return NextResponse.json(
-    { dataset },
+    { dataset, source },
     {
       headers: {
         'Cache-Control': 'no-store',
@@ -701,7 +719,10 @@ export async function POST(req: NextRequest) {
 
   return withAdminWriteLock(async () => {
     const state = getAdminState();
-    const current = await getDataset(false);
+    const shouldRefreshBeforeWrite =
+      !isFirestoreReadQuotaBackedOff() &&
+      (!state.memoryDataset || Date.now() - state.lastFirestoreSyncAt > 10000);
+    const { dataset: current } = await getDataset(shouldRefreshBeforeWrite);
     let next: MatchesAdminDataset = current;
 
     try {
@@ -931,6 +952,10 @@ export async function POST(req: NextRequest) {
     state.lastFirestoreSyncAt = Date.now();
     await writeLocalFallbackDataset(next);
 
-    return NextResponse.json({ ok: true, dataset: next });
+    return NextResponse.json({
+      ok: true,
+      dataset: next,
+      source: state.lastAuthoritativeSource,
+    });
   });
 }

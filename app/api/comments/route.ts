@@ -27,7 +27,7 @@ interface CommentsStoreData {
 
 const TMP_COMMENTS_PATH = path.join(os.tmpdir(), 'pordus2-comments.json');
 const REPO_COMMENTS_SEED_PATH = path.join(process.cwd(), 'data', 'comments-seed.json');
-const FIRESTORE_CACHE_TTL_MS = 5 * 60 * 1000;
+const FIRESTORE_CACHE_TTL_MS = 45 * 1000;
 
 interface CommentsGlobalState {
   memoryStore: CommentsStoreData | null;
@@ -270,7 +270,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const store = await readStore(false);
+    const shouldRefreshBeforeWrite =
+      !isFirestoreReadQuotaBackedOff() &&
+      (!state.memoryStore || Date.now() - state.lastFirestoreSyncAt > 10000);
+    const store = await readStore(shouldRefreshBeforeWrite);
     const nextStore: CommentsStoreData = {
       comments: [
         sanitized,
@@ -299,7 +302,10 @@ export async function DELETE(req: NextRequest) {
 
   return withCommentsWriteLock(async () => {
     const state = getCommentsState();
-    const store = await readStore(false);
+    const shouldRefreshBeforeWrite =
+      !isFirestoreReadQuotaBackedOff() &&
+      (!state.memoryStore || Date.now() - state.lastFirestoreSyncAt > 10000);
+    const store = await readStore(shouldRefreshBeforeWrite);
     const idsToDelete = new Set<string>([cleanId]);
     store.comments.forEach((c) => {
       if (c.parentId === cleanId) {
