@@ -72,7 +72,7 @@ export default function Navbar({
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full backdrop-blur-xl bg-[#070913]/80 border-b border-white/10 transition-all duration-300">
+    <header className="sticky top-0 z-50 w-full glass-nav border-b border-white/20 transition-all duration-300">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between gap-3 sm:gap-6 h-14 sm:h-16 lg:h-20">
           
@@ -97,12 +97,12 @@ export default function Navbar({
           </a>
 
           {/* Zone 2: Navigation Links */}
-          <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-slate-300">
+          <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-slate-200">
             {navLinks.map((link) => (
               <a
                 key={link.label}
                 href={link.href}
-                className="hover:text-cyan-400 transition-colors whitespace-nowrap shrink-0 py-1 relative group"
+                className="hover:text-cyan-300 transition-colors whitespace-nowrap shrink-0 py-1 relative group"
               >
                 {link.label}
                 <span className="absolute bottom-0 left-0 w-0 h-[2px] bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-200 group-hover:w-full" />
@@ -112,6 +112,7 @@ export default function Navbar({
 
           {/* Zone 3: Admin Login / Admin Menu Dropdown (Desktop & Tablet) */}
           <div className="hidden sm:flex items-center gap-2.5 shrink-0 relative" ref={adminMenuRef}>
+
             {isAdmin ? (
               <>
                 <button
@@ -135,7 +136,7 @@ export default function Navbar({
                   <div
                     role="menu"
                     aria-label="Menu panitia admin"
-                    className="absolute right-0 top-[calc(100%+8px)] w-64 rounded-2xl bg-[#0b1124]/95 backdrop-blur-2xl border border-white/15 shadow-2xl p-2 z-50 space-y-1 animate-in fade-in slide-in-from-top-2 duration-150"
+                    className="absolute right-0 top-[calc(100%+8px)] w-64 rounded-2xl glass-modal p-2 z-50 space-y-1 animate-in fade-in slide-in-from-top-2 duration-150"
                   >
                     <div className="px-3 py-2 border-b border-white/10 mb-1">
                       <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">
@@ -236,14 +237,14 @@ export default function Navbar({
 
       {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
-        <div className="lg:hidden backdrop-blur-2xl bg-[#090d1f]/95 border-b border-white/10 px-4 sm:px-6 py-4 sm:py-5 space-y-4 max-h-[calc(100dvh-3.5rem)] overflow-y-auto overscroll-contain animate-in slide-in-from-top-4 duration-200">
+        <div className="lg:hidden glass-modal border-x-0 border-t-0 border-b border-white/20 px-4 sm:px-6 py-4 sm:py-5 space-y-4 max-h-[calc(100dvh-3.5rem)] overflow-y-auto overscroll-contain animate-in slide-in-from-top-4 duration-200">
           <div className="grid grid-cols-2 gap-2">
             {navLinks.map((link) => (
               <a
                 key={link.label}
                 href={link.href}
                 onClick={() => setMobileMenuOpen(false)}
-                className="min-h-[44px] flex items-center px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-200 bg-white/[0.03] border border-white/5 hover:bg-white/10 hover:text-cyan-400 transition-colors"
+                className="min-h-[44px] flex items-center px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-100 glass-subcard hover:bg-white/15 hover:text-cyan-300 transition-colors"
               >
                 {link.label}
               </a>

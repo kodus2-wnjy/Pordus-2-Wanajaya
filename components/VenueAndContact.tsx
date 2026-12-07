@@ -21,8 +21,8 @@ export default function VenueAndContact() {
           </div>
 
           <div className="mt-6 sm:mt-8 grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-5 text-sm">
-            <div className="p-4 sm:p-5 rounded-2xl bg-white/[0.03] border border-white/10 flex items-start gap-3.5">
-              <div className="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 shrink-0">
+            <div className="p-4 sm:p-5 rounded-2xl glass-subcard flex items-start gap-3.5">
+              <div className="p-3 rounded-xl bg-cyan-500/15 border border-white/20 text-cyan-300 shrink-0">
                 <MapPin className="w-5 h-5" />
               </div>
               <div>
@@ -33,8 +33,8 @@ export default function VenueAndContact() {
               </div>
             </div>
 
-            <div className="p-4 sm:p-5 rounded-2xl bg-white/[0.03] border border-white/10 flex items-start gap-3.5">
-              <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 shrink-0">
+            <div className="p-4 sm:p-5 rounded-2xl glass-subcard flex items-start gap-3.5">
+              <div className="p-3 rounded-xl bg-emerald-500/15 border border-white/20 text-emerald-300 shrink-0">
                 <Mail className="w-5 h-5" />
               </div>
               <div className="min-w-0">
@@ -48,8 +48,8 @@ export default function VenueAndContact() {
               </div>
             </div>
 
-            <div className="p-4 sm:p-5 rounded-2xl bg-white/[0.03] border border-white/10 flex items-start gap-3.5">
-              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 shrink-0">
+            <div className="p-4 sm:p-5 rounded-2xl glass-subcard flex items-start gap-3.5">
+              <div className="p-3 rounded-xl bg-amber-500/15 border border-white/20 text-amber-300 shrink-0">
                 <Clock className="w-5 h-5" />
               </div>
               <div>

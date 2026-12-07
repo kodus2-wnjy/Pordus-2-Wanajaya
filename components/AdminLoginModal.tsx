@@ -68,7 +68,7 @@ export default function AdminLoginModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="relative w-full sm:max-w-md glass-card rounded-t-3xl sm:rounded-3xl border border-white/20 p-5 sm:p-8 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div className="relative w-full sm:max-w-md glass-modal rounded-t-3xl sm:rounded-3xl p-5 sm:p-8 max-h-[92vh] overflow-y-auto">
         <button
           type="button"
           onClick={onClose}
@@ -118,7 +118,7 @@ export default function AdminLoginModal({
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="Masukkan username admin"
-              className="w-full min-h-[44px] px-4 py-2.5 text-sm rounded-xl glass-input bg-[#0a0f24] text-white border border-white/15 placeholder-slate-500 focus:ring-2 focus:ring-cyan-400"
+              className="w-full min-h-[44px] px-4 py-2.5 text-sm rounded-xl glass-input text-white placeholder-slate-400 focus:ring-2 focus:ring-cyan-400"
               required
             />
           </div>
@@ -135,7 +135,7 @@ export default function AdminLoginModal({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Masukkan password"
-                className="w-full min-h-[44px] pl-4 pr-12 py-2.5 text-sm rounded-xl glass-input bg-[#0a0f24] text-white border border-white/15 placeholder-slate-500 focus:ring-2 focus:ring-cyan-400"
+                className="w-full min-h-[44px] pl-4 pr-12 py-2.5 text-sm rounded-xl glass-input text-white placeholder-slate-400 focus:ring-2 focus:ring-cyan-400"
                 required
               />
               <button

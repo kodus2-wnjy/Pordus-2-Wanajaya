@@ -52,7 +52,7 @@ export default function SponsorSection() {
             {SPONSORS.map((sponsor) => (
               <div
                 key={sponsor.id}
-                className="rounded-2xl bg-white/[0.03] border border-white/10 p-4 sm:p-5 flex flex-col items-center gap-3 transition-colors hover:border-cyan-500/30"
+                className="rounded-2xl glass-subcard p-4 sm:p-5 flex flex-col items-center gap-3 transition-colors hover:border-white/30"
               >
                 <div className="w-full h-24 sm:h-32 rounded-xl bg-white p-3 sm:p-4 flex items-center justify-center overflow-hidden">
                   <div className="relative w-full h-full">

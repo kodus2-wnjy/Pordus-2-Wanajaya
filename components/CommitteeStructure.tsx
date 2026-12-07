@@ -73,7 +73,7 @@ export default function CommitteeStructure() {
           <div className="mt-7 sm:mt-10 flex flex-col items-center">
             {/* Tier 1: Ketua */}
             <div className="w-full max-w-[260px] sm:max-w-[280px]">
-              <article className="rounded-2xl bg-gradient-to-b from-cyan-500/[0.10] to-white/[0.03] border border-cyan-400/35 p-3.5 sm:p-4 shadow-xl shadow-cyan-500/10 flex flex-col items-center text-center">
+              <article className="rounded-2xl glass-subcard bg-gradient-to-b from-cyan-500/[0.12] to-white/[0.04] border-white/25 p-3.5 sm:p-4 flex flex-col items-center text-center">
                 <div className="relative w-full aspect-[4/5] rounded-xl overflow-hidden bg-slate-900 border border-white/15">
                   <Image
                     src={CHAIRPERSON.photo}
@@ -130,7 +130,7 @@ export default function CommitteeStructure() {
               {COMMITTEE_MEMBERS.map((member) => (
                 <article
                   key={member.id}
-                  className="rounded-2xl bg-white/[0.03] hover:bg-white/[0.05] border border-white/15 hover:border-cyan-400/35 p-3 sm:p-4 transition-all flex flex-col items-center text-center"
+                  className="rounded-2xl glass-subcard hover:bg-white/[0.1] hover:border-white/30 p-3 sm:p-4 transition-all flex flex-col items-center text-center"
                 >
                   <div className="relative w-full aspect-[4/5] rounded-xl overflow-hidden bg-slate-900 border border-white/10">
                     <Image

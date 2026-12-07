@@ -248,7 +248,7 @@ export default function CommentSection({ isAdmin }: CommentSectionProps) {
             {/* Form Komentar */}
             <form
               onSubmit={handleSubmit}
-              className="lg:col-span-5 rounded-2xl bg-white/[0.03] border border-white/10 p-4 sm:p-6 space-y-4"
+              className="lg:col-span-5 rounded-2xl glass-subcard p-4 sm:p-6 space-y-4"
             >
               <div>
                 <label
@@ -281,7 +281,7 @@ export default function CommentSection({ isAdmin }: CommentSectionProps) {
                     id="comment-rw"
                     value={rw}
                     onChange={(e) => setRw(e.target.value)}
-                    className="w-full min-h-[44px] appearance-none pl-3.5 pr-10 py-2.5 rounded-xl glass-input bg-[#0a0f24] text-sm text-white border border-white/15 focus:outline-none focus:ring-2 focus:ring-cyan-400 cursor-pointer"
+                    className="w-full min-h-[44px] appearance-none pl-3.5 pr-10 py-2.5 rounded-xl glass-input text-sm text-white focus:outline-none focus:ring-2 focus:ring-cyan-400 cursor-pointer"
                   >
                     {RW_OPTIONS.map((opt) => (
                       <option key={opt} value={opt} className="bg-[#0a0f24] text-white">
@@ -415,7 +415,7 @@ export default function CommentSection({ isAdmin }: CommentSectionProps) {
                     return (
                       <article
                         key={item.id}
-                        className="rounded-2xl bg-white/[0.03] border border-white/10 p-4 sm:p-5 transition-colors hover:border-white/20"
+                        className="rounded-2xl glass-subcard p-4 sm:p-5 transition-colors hover:border-white/30"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
@@ -558,7 +558,7 @@ export default function CommentSection({ isAdmin }: CommentSectionProps) {
                             onSubmit={(e) => handleReplySubmit(e, item.id)}
                             className="mt-3.5 pl-2.5 sm:pl-5"
                           >
-                            <div className="rounded-xl bg-[#0a0f24]/80 border border-cyan-400/30 p-3.5 sm:p-4 space-y-3">
+                            <div className="rounded-xl glass-subcard border-cyan-300/35 p-3.5 sm:p-4 space-y-3">
                               <div className="flex items-center justify-between gap-2">
                                 <p className="text-xs font-semibold text-cyan-300 flex items-center gap-1.5">
                                   <CornerDownRight className="w-3.5 h-3.5" />
@@ -593,7 +593,7 @@ export default function CommentSection({ isAdmin }: CommentSectionProps) {
                                     value={replyRw}
                                     onChange={(e) => setReplyRw(e.target.value)}
                                     aria-label="Asal RW pembalas"
-                                    className="w-full min-h-[44px] appearance-none pl-3 pr-8 py-2 rounded-lg glass-input bg-[#070b1a] text-xs sm:text-sm text-white border border-white/15 focus:outline-none focus:ring-2 focus:ring-cyan-400 cursor-pointer"
+                                    className="w-full min-h-[44px] appearance-none pl-3 pr-8 py-2 rounded-lg glass-input text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-cyan-400 cursor-pointer"
                                   >
                                     {RW_OPTIONS.map((opt) => (
                                       <option key={opt} value={opt} className="bg-[#0a0f24] text-white">

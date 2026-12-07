@@ -79,7 +79,21 @@ function HomePageContent() {
           : 'Masuk sebagai panitia admin untuk mengelola input & edit jadwal dan hasil pertandingan.';
 
   return (
-    <div className="relative min-h-screen bg-[#070913] text-slate-100 flex flex-col pb-20 md:pb-0 selection:bg-cyan-500/30 selection:text-cyan-200">
+    <div className="relative isolate min-h-screen bg-[#060a17] text-slate-100 flex flex-col pb-20 md:pb-0 selection:bg-cyan-500/30 selection:text-cyan-200">
+      {/* Ambient Atmospheric Canvas for Glassmorphism Refraction */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+      >
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(circle at 14% 12%, rgba(34, 211, 238, 0.16), transparent 42%), radial-gradient(circle at 86% 18%, rgba(16, 185, 129, 0.14), transparent 40%), radial-gradient(circle at 52% 55%, rgba(37, 99, 235, 0.14), transparent 48%), radial-gradient(circle at 18% 85%, rgba(20, 184, 166, 0.13), transparent 42%), radial-gradient(circle at 84% 88%, rgba(56, 189, 248, 0.12), transparent 44%)',
+          }}
+        />
+      </div>
+
       {/* Top Navbar */}
       <Navbar 
         onOpenScheduleModal={() => scrollToHubTab('jadwal')}

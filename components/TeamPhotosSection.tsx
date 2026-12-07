@@ -44,9 +44,11 @@ const FALLBACK_SPORT_IMAGES: Record<string, string[]> = {
     '/images/team_badminton_rw017_1796223888679.jpg',
   ],
   'Bulu Tangkis::Putri': [
+    '/assets/aistudio/RW_013_899f40ed.jpg',
+    '/assets/aistudio/RW_015_d93925da.jpg',
+    '/assets/aistudio/RW_016_9624e1e4.jpg',
+    '/assets/aistudio/RW_022_9cd65ca1.jpg',
     '/images/team_badminton_rw017_1796223888679.jpg',
-    '/images/team_badminton_rw015_1796223888137.jpg',
-    '/images/badminton_action_pordus_1792865214621.jpg',
   ],
   'Bola Voli::Putra': [
     '/images/team_volleyball_rw016_1796223888634.jpg',
@@ -60,8 +62,14 @@ const FALLBACK_SPORT_IMAGES: Record<string, string[]> = {
     '/assets/aistudio/RW_025_3876dc18.jpg',
   ],
   'Tenis Meja::Putra': [
-    '/images/team_tabletennis_rw025_1796223888856.jpg',
-    '/images/table_tennis_pordus_1792865216315.jpg',
+    '/assets/aistudio/RW_013_6ab52f71.jpg',
+    '/assets/aistudio/RW_015_ce0d5493.jpg',
+    '/assets/aistudio/RW_016_2a38a129.jpg',
+    '/assets/aistudio/RW_017_97ed005d.jpg',
+    '/assets/aistudio/RW_021_d4d23269.jpg',
+    '/assets/aistudio/RW_022_e807d588.jpg',
+    '/assets/aistudio/RW_025_cf080038.jpg',
+    '/assets/aistudio/RW_030_e5c42606.jpg',
   ],
   'Futsal Anak::Putra': [
     '/images/team_futsal_rw021_1796223890773.jpg',
@@ -380,7 +388,7 @@ function ThreadsSportCarouselRow({
                   className="w-[80%] sm:w-[296px] md:w-[316px] shrink-0 snap-start flex flex-col gap-2.5 group"
                 >
                   {/* Media Frame */}
-                  <div className="relative aspect-[4/3] w-full rounded-2xl overflow-hidden bg-slate-900 border border-white/15">
+                  <div className="relative aspect-[4/3] w-full rounded-2xl overflow-hidden bg-slate-900/70 border border-white/20 shadow-[0_8px_24px_rgba(2,6,23,0.35)]">
                     <button
                       type="button"
                       onClick={() => onSelectPhoto(item)}
@@ -614,7 +622,7 @@ export default function TeamPhotosSection() {
           <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 pb-4 sm:pb-5 border-b border-white/10">
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 min-w-0">
               {/* Sport Filter Tabs */}
-              <div className="flex items-center gap-1.5 p-1.5 rounded-2xl bg-white/5 border border-white/10 overflow-x-auto flex-nowrap [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+              <div className="flex items-center gap-1.5 p-1.5 rounded-2xl glass-subcard overflow-x-auto flex-nowrap [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
                 {(['Semua', ...SPORT_ORDER] as SportFilter[]).map((option) => {
                   const isActive = sportFilter === option;
                   return (
@@ -638,7 +646,7 @@ export default function TeamPhotosSection() {
               <div
                 role="group"
                 aria-label="Filter kategori Putra atau Putri"
-                className="flex items-center gap-1 p-1.5 rounded-2xl bg-white/5 border border-white/10 self-start sm:self-auto shrink-0"
+                className="flex items-center gap-1 p-1.5 rounded-2xl glass-subcard self-start sm:self-auto shrink-0"
               >
                 {(['Semua', 'Putra', 'Putri'] as GenderFilter[]).map((genderOption) => {
                   const isActive = genderFilter === genderOption;
@@ -715,7 +723,7 @@ export default function TeamPhotosSection() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-3xl glass-card rounded-3xl border border-white/20 overflow-hidden"
+            className="relative w-full max-w-3xl glass-modal rounded-3xl overflow-hidden"
           >
             <button
               type="button"
@@ -769,7 +777,7 @@ export default function TeamPhotosSection() {
               )}
             </div>
 
-            <div className="p-4 sm:p-6 bg-[#070b18] border-t border-white/10">
+            <div className="p-4 sm:p-6 bg-[rgba(11,18,36,0.68)] backdrop-blur-[10px] border-t border-white/20">
               <div className="flex items-start gap-3">
                 <RwMiniLogo
                   src={RW_LOGOS[lightboxPhoto.rw]?.logo}

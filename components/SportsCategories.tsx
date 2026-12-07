@@ -112,7 +112,7 @@ export default function SportsCategories({ onViewSchedule }: SportsCategoriesPro
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full sm:max-w-2xl glass-card rounded-t-3xl sm:rounded-3xl border border-white/20 p-5 sm:p-8 max-h-[90dvh] overflow-y-auto"
+            className="relative w-full sm:max-w-2xl glass-modal rounded-t-3xl sm:rounded-3xl p-5 sm:p-8 max-h-[90dvh] overflow-y-auto"
           >
             {/* Close button */}
             <button
@@ -151,16 +151,16 @@ export default function SportsCategories({ onViewSchedule }: SportsCategoriesPro
 
             {/* Quick Spec list */}
             <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="p-3 rounded-xl bg-white/5 border border-white/10">
-                <span className="text-slate-400 block font-medium">Format Pertandingan</span>
+              <div className="p-3 rounded-xl glass-subcard">
+                <span className="text-slate-300 block font-medium">Format Pertandingan</span>
                 <span className="text-white font-semibold text-sm mt-0.5 block">{selectedSport.system}</span>
               </div>
-              <div className="p-3 rounded-xl bg-white/5 border border-white/10">
-                <span className="text-slate-400 block font-medium">Kuota Tim per RW</span>
+              <div className="p-3 rounded-xl glass-subcard">
+                <span className="text-slate-300 block font-medium">Kuota Tim per RW</span>
                 <span className="text-white font-semibold text-sm mt-0.5 block">{selectedSport.quotaPerRW}</span>
               </div>
-              <div className="p-3 rounded-xl bg-white/5 border border-white/10 sm:col-span-2">
-                <span className="text-slate-400 block font-medium">Lokasi Venue Laga</span>
+              <div className="p-3 rounded-xl glass-subcard sm:col-span-2">
+                <span className="text-slate-300 block font-medium">Lokasi Venue Laga</span>
                 <span className="text-white font-semibold text-sm mt-0.5 block">{selectedSport.venue}</span>
               </div>
             </div>

@@ -1106,7 +1106,7 @@ export default function HubSection({
                 ref={tabsScrollRef}
                 role="tablist"
                 aria-label="Navigasi informasi turnamen"
-                className="flex items-center gap-1.5 p-1.5 rounded-2xl bg-white/5 border border-white/10 w-full xl:w-auto overflow-x-auto flex-nowrap snap-x snap-mandatory touch-pan-x [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+                className="flex items-center gap-1.5 p-1.5 rounded-2xl glass-subcard w-full xl:w-auto overflow-x-auto flex-nowrap snap-x snap-mandatory touch-pan-x [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
               >
                 <button
                   ref={(el) => {
@@ -1400,7 +1400,7 @@ export default function HubSection({
                         setSportFilter(e.target.value);
                         setCurrentDatePage(1);
                       }}
-                      className="w-full min-h-[44px] appearance-none pl-4 pr-10 py-2 text-xs sm:text-sm font-medium rounded-xl glass-input bg-[#0a0f24] text-slate-100 border border-white/15 focus:ring-2 focus:ring-cyan-400 cursor-pointer"
+                      className="w-full min-h-[44px] appearance-none pl-4 pr-10 py-2 text-xs sm:text-sm font-medium rounded-xl glass-input text-slate-100 focus:ring-2 focus:ring-cyan-400 cursor-pointer"
                     >
                       <option value="Semua" className="bg-[#0a0f24] text-white">
                         Semua Cabor
@@ -1429,7 +1429,7 @@ export default function HubSection({
                         setCategoryFilter(e.target.value as 'Semua' | 'Putra' | 'Putri');
                         setCurrentDatePage(1);
                       }}
-                      className="w-full min-h-[44px] appearance-none pl-4 pr-10 py-2 text-xs sm:text-sm font-medium rounded-xl glass-input bg-[#0a0f24] text-slate-100 border border-white/15 focus:ring-2 focus:ring-cyan-400 cursor-pointer"
+                      className="w-full min-h-[44px] appearance-none pl-4 pr-10 py-2 text-xs sm:text-sm font-medium rounded-xl glass-input text-slate-100 focus:ring-2 focus:ring-cyan-400 cursor-pointer"
                     >
                       <option value="Semua" className="bg-[#0a0f24] text-white">
                         Semua Kategori
@@ -1459,7 +1459,7 @@ export default function HubSection({
                         setRwFilter(e.target.value);
                         setCurrentDatePage(1);
                       }}
-                      className="w-full min-h-[44px] appearance-none pl-4 pr-10 py-2 text-xs sm:text-sm font-medium rounded-xl glass-input bg-[#0a0f24] text-slate-100 border border-white/15 focus:ring-2 focus:ring-cyan-400 cursor-pointer"
+                      className="w-full min-h-[44px] appearance-none pl-4 pr-10 py-2 text-xs sm:text-sm font-medium rounded-xl glass-input text-slate-100 focus:ring-2 focus:ring-cyan-400 cursor-pointer"
                     >
                       <option value="Semua" className="bg-[#0a0f24] text-white">
                         Semua RW
@@ -1489,7 +1489,7 @@ export default function HubSection({
                         setDateFilter(e.target.value);
                         setCurrentDatePage(1);
                       }}
-                      className="w-full min-h-[44px] appearance-none pl-4 pr-10 py-2 text-xs sm:text-sm font-medium rounded-xl glass-input bg-[#0a0f24] text-slate-100 border border-white/15 focus:ring-2 focus:ring-cyan-400 cursor-pointer"
+                      className="w-full min-h-[44px] appearance-none pl-4 pr-10 py-2 text-xs sm:text-sm font-medium rounded-xl glass-input text-slate-100 focus:ring-2 focus:ring-cyan-400 cursor-pointer"
                     >
                       <option value="Semua" className="bg-[#0a0f24] text-white">
                         Semua Tanggal
@@ -1553,7 +1553,7 @@ export default function HubSection({
                         {matches.map((match) => (
                           <div
                             key={match.id}
-                            className="p-3.5 sm:p-6 rounded-2xl bg-white/[0.04] hover:bg-white/[0.07] border border-white/15 transition-all duration-200 flex flex-col justify-between"
+                            className="p-3.5 sm:p-6 rounded-2xl glass-subcard hover:bg-white/[0.1] hover:border-white/30 transition-all duration-200 flex flex-col justify-between"
                           >
                             <div className="flex items-center justify-between text-xs mb-3 sm:mb-4 pb-2.5 sm:pb-3 border-b border-white/10 gap-2">
                               <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap min-w-0">
