@@ -2,12 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
-import {
-  INITIAL_TEAM_PHOTOS,
-  RW_LOGOS,
-  type MatchItem,
-  type TeamPhotoItem,
-} from '@/data/pordusData';
+import type { MatchItem, TeamPhotoItem } from '@/data/pordusData';
 import type { MatchResultPayload } from '@/components/MatchResultForm';
 import seedDataJson from '@/data/admin-data-seed.json';
 import { compareMatchesByDateTime } from '@/lib/matchDateTime';
@@ -33,7 +28,7 @@ export interface MatchesAdminDataset {
 
 const TMP_ADMIN_DATA_PATH = path.join(os.tmpdir(), 'pordus2-matches-data.json');
 const REPO_SEED_PATH = path.join(process.cwd(), 'data', 'admin-data-seed.json');
-const FIRESTORE_CACHE_TTL_MS = 45 * 1000;
+const FIRESTORE_CACHE_TTL_MS = 5 * 60 * 1000;
 
 export type DatasetSource = 'firestore' | 'fallback';
 
@@ -227,196 +222,8 @@ function sanitizeResultPayload(raw: unknown): MatchResultPayload | null {
   };
 }
 
-const MAX_TEAM_PHOTO_BYTES = 2 * 1024 * 1024;
-
-function parseTeamPhotoSlotFromId(id: string): {
-  sport: TeamPhotoItem['sport'];
-  gender: 'Putra' | 'Putri';
-  category: string;
-  rw: string;
-  teamName: string;
-  caption: string;
-  rosterNote?: string;
-} {
-  const clean = id.replace(/^teamphoto-/, '');
-  const parts = clean.split('-');
-  const sportSlug = parts[0] || 'bulutangkis';
-  const genderSlug = parts[1] || 'putra';
-  const rwSlug = parts.slice(2).join('') || 'rw015';
-
-  const sportMap: Record<string, TeamPhotoItem['sport']> = {
-    bulutangkis: 'Bulu Tangkis',
-    bolavoli: 'Bola Voli',
-    tenismeja: 'Tenis Meja',
-    futsalanak: 'Futsal Anak',
-  };
-  const sport: TeamPhotoItem['sport'] = sportMap[sportSlug] || 'Bulu Tangkis';
-  const gender: 'Putra' | 'Putri' = genderSlug === 'putri' ? 'Putri' : 'Putra';
-  const category = sport === 'Futsal Anak' ? `${gender} · U-12` : gender;
-
-  const rwMatch = rwSlug.match(/^rw(\d+)$/i);
-  const rw = rwMatch ? `RW ${rwMatch[1]}` : 'RW 015';
-  const rwInfo = RW_LOGOS[rw];
-  const teamName = rwInfo?.name || 'Dusun II Wanajaya';
-
-  const seeded = INITIAL_TEAM_PHOTOS.find(
-    (p) =>
-      p.sport === sport &&
-      p.rw === rw &&
-      (p.category.toLowerCase().includes('putri') ? 'Putri' : 'Putra') === gender
-  );
-
-  return {
-    sport,
-    gender,
-    category,
-    rw,
-    teamName,
-    caption:
-      seeded?.caption ||
-      `Skuad kontingen ${rw} (${teamName}) peserta resmi cabang ${sport} kategori ${gender}.`,
-    ...(seeded?.rosterNote ? { rosterNote: seeded.rosterNote } : {}),
-  };
-}
-
-function isAllowedStorageDownloadUrl(rawUrl: unknown): rawUrl is string {
-  if (typeof rawUrl !== 'string') return false;
-  const trimmed = rawUrl.trim();
-  if (!trimmed || trimmed.length > 2048) return false;
-  if (/^data:/i.test(trimmed)) return false;
-  return /^https:\/\//i.test(trimmed);
-}
-
-function sanitizeTeamPhotoItem(raw: unknown): TeamPhotoItem | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const obj = raw as Record<string, unknown>;
-  const rawId = sanitizeId(obj.id);
-  if (!rawId) return null;
-  const id = (rawId.startsWith('teamphoto-') ? rawId : `teamphoto-${rawId}`).slice(
-    0,
-    128
-  );
-
-  const downloadURL = obj.downloadURL ?? obj.imageUrl;
-  if (!isAllowedStorageDownloadUrl(downloadURL)) return null;
-
-  const storagePathRaw = typeof (obj.path ?? obj.storagePath) === 'string'
-    ? String(obj.path ?? obj.storagePath).trim()
-    : '';
-  if (
-    !storagePathRaw ||
-    storagePathRaw.length > 512 ||
-    !/^team-photos\/[a-zA-Z0-9_./-]+\.webp$/i.test(storagePathRaw)
-  ) {
-    return null;
-  }
-
-  const sizeNum = typeof obj.size === 'number' ? obj.size : Number(obj.size);
-  if (!Number.isFinite(sizeNum) || sizeNum <= 0 || sizeNum > MAX_TEAM_PHOTO_BYTES) {
-    return null;
-  }
-
-  const createdAtNum =
-    typeof obj.createdAt === 'number' ? obj.createdAt : Number(obj.createdAt);
-  const createdAt =
-    Number.isFinite(createdAtNum) && createdAtNum > 0 ? Math.round(createdAtNum) : Date.now();
-
-  const derived = parseTeamPhotoSlotFromId(id);
-  const allowedSports: TeamPhotoItem['sport'][] = [
-    'Bulu Tangkis',
-    'Bola Voli',
-    'Tenis Meja',
-    'Futsal Anak',
-  ];
-  const sport = allowedSports.includes(obj.sport as TeamPhotoItem['sport'])
-    ? (obj.sport as TeamPhotoItem['sport'])
-    : derived.sport;
-
-  const rw =
-    typeof obj.rw === 'string' && obj.rw.trim()
-      ? obj.rw.trim().slice(0, 40)
-      : derived.rw;
-  const teamName =
-    typeof obj.teamName === 'string' && obj.teamName.trim()
-      ? obj.teamName.trim().slice(0, 100)
-      : derived.teamName;
-  const category =
-    typeof obj.category === 'string' && obj.category.trim()
-      ? obj.category.trim().slice(0, 64)
-      : derived.category;
-  const caption =
-    typeof obj.caption === 'string' && obj.caption.trim()
-      ? obj.caption.trim().slice(0, 500)
-      : derived.caption;
-  const rosterNote =
-    typeof obj.rosterNote === 'string' && obj.rosterNote.trim()
-      ? obj.rosterNote.trim().slice(0, 80)
-      : derived.rosterNote;
-
-  return {
-    id,
-    sport,
-    category,
-    rw,
-    teamName,
-    caption,
-    imageUrl: downloadURL.trim(),
-    storagePath: storagePathRaw,
-    size: Math.round(sizeNum),
-    createdAt,
-    ...(rosterNote ? { rosterNote } : {}),
-    isCustom: true,
-  };
-}
-
-function teamPhotoToFirestoreDoc(photo: TeamPhotoItem): Record<string, unknown> {
-  return {
-    downloadURL: photo.imageUrl,
-    path: photo.storagePath || `team-photos/${photo.id}.webp`,
-    size: photo.size ?? 1,
-    createdAt: photo.createdAt ?? Date.now(),
-  };
-}
-
-function teamPhotoFromFirestoreDoc(
-  docId: string,
-  data: Record<string, unknown>
-): TeamPhotoItem | null {
-  const id = sanitizeId(docId);
-  if (!id.startsWith('teamphoto-')) return null;
-
-  const downloadURL = data.downloadURL;
-  if (!isAllowedStorageDownloadUrl(downloadURL)) return null;
-
-  const storagePath = typeof data.path === 'string' ? data.path.trim() : '';
-  if (!storagePath || storagePath.length > 512) return null;
-
-  const sizeNum = typeof data.size === 'number' ? data.size : Number(data.size);
-  if (!Number.isFinite(sizeNum) || sizeNum <= 0 || sizeNum > MAX_TEAM_PHOTO_BYTES) {
-    return null;
-  }
-
-  const createdAtNum =
-    typeof data.createdAt === 'number' ? data.createdAt : Number(data.createdAt);
-  const createdAt =
-    Number.isFinite(createdAtNum) && createdAtNum > 0 ? Math.round(createdAtNum) : Date.now();
-
-  const derived = parseTeamPhotoSlotFromId(id);
-
-  return {
-    id,
-    sport: derived.sport,
-    category: derived.category,
-    rw: derived.rw,
-    teamName: derived.teamName,
-    caption: derived.caption,
-    imageUrl: downloadURL.trim(),
-    storagePath,
-    size: Math.round(sizeNum),
-    createdAt,
-    ...(derived.rosterNote ? { rosterNote: derived.rosterNote } : {}),
-    isCustom: true,
-  };
+function sanitizeTeamPhotoItem(): TeamPhotoItem | null {
+  return null;
 }
 
 function normalizeDataset(raw: unknown): MatchesAdminDataset {
@@ -458,7 +265,7 @@ function normalizeDataset(raw: unknown): MatchesAdminDataset {
 
   const teamPhotos = Array.isArray(obj.teamPhotos)
     ? obj.teamPhotos
-        .map(sanitizeTeamPhotoItem)
+        .map(() => sanitizeTeamPhotoItem())
         .filter((p): p is TeamPhotoItem => p !== null)
     : [];
 
@@ -520,13 +327,9 @@ async function writeLocalFallbackDataset(dataset: MatchesAdminDataset): Promise<
 }
 
 async function loadFromFirestore(): Promise<MatchesAdminDataset> {
-  const [matchDocs, resultDocs, photoDocs] = await Promise.all([
+  const [matchDocs, resultDocs] = await Promise.all([
     firestoreQueryCollection('custom_matches', 500),
     firestoreQueryCollection('match_results', 500),
-    firestoreQueryCollection('team_photos', 100).catch((err) => {
-      if (err instanceof FirestoreQuotaError) throw err;
-      return [] as Array<{ id: string; data: Record<string, unknown> }>;
-    }),
   ]);
 
   const customMatches: MatchItem[] = [];
@@ -549,13 +352,6 @@ async function loadFromFirestore(): Promise<MatchesAdminDataset> {
     const sanitized = sanitizeResultPayload(doc.data);
     if (cleanId && sanitized) {
       resultOverrides[cleanId] = sanitized;
-    }
-  }
-
-  for (const doc of photoDocs) {
-    const parsed = teamPhotoFromFirestoreDoc(doc.id, doc.data);
-    if (parsed) {
-      teamPhotos.push(parsed);
     }
   }
 
@@ -723,40 +519,6 @@ async function persistResultToFirestore(
   await firestoreUpsertDocument('match_results', matchId, payload, {
     timestampFields: ['updatedAt'],
   });
-}
-
-async function persistTeamPhotoToFirestore(
-  photo: TeamPhotoItem
-): Promise<void> {
-  const fullDoc = teamPhotoToFirestoreDoc(photo);
-  try {
-    await firestoreUpsertDocument('team_photos', photo.id, fullDoc, {
-      mustNotExist: true,
-    });
-    return;
-  } catch (err) {
-    if (!(err instanceof FirestoreAlreadyExistsError)) {
-      throw err;
-    }
-  }
-
-  try {
-    await firestoreUpsertDocument('team_photos', photo.id, fullDoc, {
-      updateMaskPaths: ['downloadURL', 'path', 'size', 'createdAt'],
-      mustExist: true,
-    });
-  } catch (err) {
-    if (
-      !(err instanceof FirestorePermissionError) &&
-      !(err instanceof FirestoreNotFoundError)
-    ) {
-      throw err;
-    }
-    await firestoreDeleteDocument('team_photos', photo.id);
-    await firestoreUpsertDocument('team_photos', photo.id, fullDoc, {
-      mustNotExist: true,
-    });
-  }
 }
 
 type AdminMutationBody =
@@ -970,47 +732,15 @@ export async function POST(req: NextRequest) {
           break;
         }
 
-        case 'saveTeamPhoto': {
-          const sanitizedPhoto = sanitizeTeamPhotoItem(body.photo);
-          if (!sanitizedPhoto) {
-            return NextResponse.json(
-              {
-                error:
-                  'Data foto tim tidak valid. Pastikan foto sudah diunggah ke Firebase Storage (format WebP, maks. 2 MB) dan bukan base64.',
-              },
-              { status: 400 }
-            );
-          }
-          await persistTeamPhotoToFirestore(sanitizedPhoto);
-          const remaining = current.teamPhotos.filter((p) => p.id !== sanitizedPhoto.id);
-          next = {
-            ...current,
-            updatedAt: new Date().toISOString(),
-            teamPhotos: [sanitizedPhoto, ...remaining],
-          };
-          break;
-        }
-
+        case 'saveTeamPhoto':
         case 'removeTeamPhoto': {
-          const cleanId = sanitizeId(body.photoId);
-          if (!cleanId) {
-            return NextResponse.json(
-              { error: 'ID foto tim tidak valid.' },
-              { status: 400 }
-            );
-          }
-          const prefixedId = cleanId.startsWith('teamphoto-')
-            ? cleanId
-            : `teamphoto-${cleanId}`;
-          await firestoreDeleteDocument('team_photos', prefixedId);
-          next = {
-            ...current,
-            updatedAt: new Date().toISOString(),
-            teamPhotos: current.teamPhotos.filter(
-              (p) => p.id !== cleanId && p.id !== prefixedId
-            ),
-          };
-          break;
+          return NextResponse.json(
+            {
+              error:
+                'Upload dan hapus foto tim sekarang langsung menggunakan Cloudinary dan koleksi Firestore foto_tim.',
+            },
+            { status: 410 }
+          );
         }
 
         default:

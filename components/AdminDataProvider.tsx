@@ -497,7 +497,7 @@ export default function AdminDataProvider({
         };
         applyMatchesDataset(initialCached);
       }
-      await fetchMatchesDataset(true);
+      await fetchMatchesDataset(false);
     };
 
     void bootstrap();
