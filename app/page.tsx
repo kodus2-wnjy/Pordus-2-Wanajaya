@@ -107,7 +107,7 @@ function HomePageContent() {
         />
 
         {/* Section 2B: Foto Tim Peserta per Cabang Olahraga */}
-        <TeamPhotosSection isAdmin={isAdmin} />
+        <TeamPhotosSection />
 
         {/* Section 3: Jadwal, Hasil, & Peraturan Hub */}
         <HubSection 

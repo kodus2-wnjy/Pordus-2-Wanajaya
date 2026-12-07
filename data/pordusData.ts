@@ -520,8 +520,8 @@ export const INITIAL_TEAM_PHOTOS: TeamPhotoItem[] = [
     rw: 'RW 013',
     teamName: RW_LOGOS['RW 013'].name,
     caption: 'Tim bola voli putri RW 013 tampil solid menghadapi sistem bertemu penuh.',
-    imageUrl: '/images/team_volleyball_rw013_1796223888553.jpg',
-    rosterNote: '7 Atlet · Sistem Bertemu',
+    imageUrl: '/assets/aistudio/RW_013_bcbc6be7.jpg',
+    rosterNote: 'Sistem Bertemu · Putri',
   },
   {
     id: 'tp-voli-putri-2',

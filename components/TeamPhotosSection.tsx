@@ -8,13 +8,9 @@ import {
   Camera,
   ChevronLeft,
   ChevronRight,
-  ImagePlus,
   Maximize2,
-  Pencil,
   Shield,
-  Trash2,
   Trophy,
-  Upload,
   Users,
   X,
 } from 'lucide-react';
@@ -27,26 +23,10 @@ import {
 } from '@/data/pordusData';
 import { useAdminData } from '@/components/AdminDataProvider';
 
-interface TeamPhotosSectionProps {
-  isAdmin: boolean;
-}
-
 type SportKey = TeamPhotoItem['sport'];
 type SportFilter = 'Semua' | SportKey;
 type GenderKey = 'Putra' | 'Putri';
 type GenderFilter = 'Semua' | GenderKey;
-
-interface CompressedLocalPhoto {
-  dataUrl: string;
-  size: number;
-  width: number;
-  height: number;
-}
-
-const MAX_ORIGINAL_BYTES = 5 * 1024 * 1024; // 5 MB
-const MAX_COMPRESSED_BYTES = 2 * 1024 * 1024; // 2 MB
-const MAX_IMAGE_WIDTH = 1280;
-const WEBP_QUALITY = 0.7;
 
 const SPORT_ORDER: SportKey[] = [
   'Bulu Tangkis',
@@ -73,7 +53,7 @@ const FALLBACK_SPORT_IMAGES: Record<string, string[]> = {
     '/images/volleyball_action_pordus_1792865214031.jpg',
   ],
   'Bola Voli::Putri': [
-    '/images/team_volleyball_rw013_1796223888553.jpg',
+    '/assets/aistudio/RW_013_bcbc6be7.jpg',
     '/images/volleyball_action_pordus_1792865214031.jpg',
   ],
   'Tenis Meja::Putra': [
@@ -150,81 +130,6 @@ const THREAD_GROUPS: {
     summary: 'Dokumentasi tim putri U-12 cabang olahraga Futsal Anak.',
   },
 ];
-
-function formatUkuranFile(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
-
-async function kompresFotoLokal(file: File): Promise<CompressedLocalPhoto> {
-  if (!file || !file.type.startsWith('image/')) {
-    throw new Error('File yang dipilih harus berupa gambar.');
-  }
-  if (file.size > MAX_ORIGINAL_BYTES) {
-    throw new Error(
-      `Ukuran file asli (${formatUkuranFile(file.size)}) melebihi batas maksimal 5 MB.`
-    );
-  }
-  if (typeof createImageBitmap !== 'function') {
-    throw new Error('Browser tidak mendukung createImageBitmap.');
-  }
-
-  const bitmap = await createImageBitmap(file);
-  try {
-    const srcWidth = bitmap.width;
-    const srcHeight = bitmap.height;
-    if (!srcWidth || !srcHeight) {
-      throw new Error('Dimensi gambar tidak valid.');
-    }
-
-    const targetWidth =
-      srcWidth > MAX_IMAGE_WIDTH ? MAX_IMAGE_WIDTH : srcWidth;
-    const targetHeight = Math.max(
-      1,
-      Math.round(srcHeight * (targetWidth / srcWidth))
-    );
-
-    const canvas = document.createElement('canvas');
-    canvas.width = targetWidth;
-    canvas.height = targetHeight;
-
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      throw new Error('Gagal menyiapkan kanvas kompresi gambar.');
-    }
-    ctx.drawImage(bitmap, 0, 0, targetWidth, targetHeight);
-
-    const blob = await new Promise<Blob | null>((resolve) => {
-      canvas.toBlob(resolve, 'image/webp', WEBP_QUALITY);
-    });
-    if (!blob) {
-      throw new Error('Gagal mengompres gambar ke format WebP.');
-    }
-    if (blob.size > MAX_COMPRESSED_BYTES) {
-      throw new Error(
-        `Ukuran hasil kompres (${formatUkuranFile(blob.size)}) masih di atas 2 MB.`
-      );
-    }
-
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result || ''));
-      reader.onerror = () => reject(new Error('Gagal membaca hasil kompresi gambar.'));
-      reader.readAsDataURL(blob);
-    });
-
-    return {
-      dataUrl,
-      size: blob.size,
-      width: targetWidth,
-      height: targetHeight,
-    };
-  } finally {
-    bitmap.close();
-  }
-}
 
 function getGenderFromText(category: string): GenderKey {
   return category.toLowerCase().includes('putri') ? 'Putri' : 'Putra';
@@ -351,22 +256,16 @@ function ThreadsSportCarouselRow({
   subtitle,
   summary,
   photos,
-  isAdmin,
   isLast,
   onSelectPhoto,
-  onEditPhoto,
-  onRemovePhoto,
 }: {
   sport: SportKey;
   gender: GenderKey;
   subtitle: string;
   summary: string;
   photos: TeamPhotoItem[];
-  isAdmin: boolean;
   isLast: boolean;
   onSelectPhoto: (photo: TeamPhotoItem) => void;
-  onEditPhoto: (photo: TeamPhotoItem) => void;
-  onRemovePhoto: (photoId: string) => void;
 }) {
   const trackRef = useRef<HTMLDivElement | null>(null);
   const isPutri = gender === 'Putri';
@@ -490,7 +389,7 @@ function ThreadsSportCarouselRow({
                         alt={`Foto tim ${item.rw} ${item.teamName} cabang ${item.sport} ${itemGender}`}
                         rw={item.rw}
                         sport={`${item.sport} ${itemGender}`}
-                        className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                        className="object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
                       <div className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-black/55 backdrop-blur-sm border border-white/15 text-white/90 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
@@ -502,32 +401,6 @@ function ThreadsSportCarouselRow({
                         </span>
                       </div>
                     </button>
-
-                    {isAdmin && (
-                      <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 z-10">
-                        <button
-                          type="button"
-                          onClick={() => onEditPhoto(item)}
-                          aria-label={`Ganti foto tim ${item.rw}`}
-                          title="Ganti foto tim"
-                          className="min-w-[36px] min-h-[36px] px-2.5 rounded-full bg-black/70 hover:bg-cyan-500 text-white hover:text-slate-950 border border-white/20 text-[11px] font-semibold flex items-center gap-1 shadow-lg transition-colors cursor-pointer"
-                        >
-                          <Pencil className="w-3 h-3" />
-                          <span>Ganti</span>
-                        </button>
-                        {item.isCustom && (
-                          <button
-                            type="button"
-                            onClick={() => onRemovePhoto(item.id)}
-                            aria-label={`Hapus foto custom tim ${item.rw}`}
-                            title="Hapus foto custom"
-                            className="min-w-[36px] min-h-[36px] px-2.5 rounded-full bg-black/70 hover:bg-rose-500 text-white border border-white/20 text-[11px] font-semibold flex items-center gap-1 shadow-lg transition-colors cursor-pointer"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
-                        )}
-                      </div>
-                    )}
                   </div>
 
                   {/* Clean unboxed Threads-style caption & RW metadata */}
@@ -562,29 +435,11 @@ function ThreadsSportCarouselRow({
   );
 }
 
-export default function TeamPhotosSection({ isAdmin }: TeamPhotosSectionProps) {
-  const {
-    customMatches,
-    defaultMatchOverrides,
-    customTeamPhotos,
-    saveTeamPhoto,
-    removeTeamPhoto,
-  } = useAdminData();
+export default function TeamPhotosSection() {
+  const { customMatches, defaultMatchOverrides, customTeamPhotos } = useAdminData();
   const [sportFilter, setSportFilter] = useState<SportFilter>('Semua');
   const [genderFilter, setGenderFilter] = useState<GenderFilter>('Semua');
   const [lightboxPhoto, setLightboxPhoto] = useState<TeamPhotoItem | null>(null);
-
-  // Local browser upload form state (tanpa layanan eksternal)
-  const [formSport, setFormSport] = useState<SportKey>('Bulu Tangkis');
-  const [formGender, setFormGender] = useState<GenderKey>('Putra');
-  const [formRw, setFormRw] = useState('RW 015');
-  const [formKeterangan, setFormKeterangan] = useState('');
-  const [pendingWebP, setPendingWebP] = useState<CompressedLocalPhoto | null>(null);
-  const [uploadError, setUploadError] = useState('');
-  const [isUploading, setIsUploading] = useState(false);
-  const [statusFeedback, setStatusFeedback] = useState('');
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const uploadFormRef = useRef<HTMLDivElement | null>(null);
 
   const allMatches = useMemo<MatchItem[]>(() => {
     const mergedDefaults = MATCHES_SCHEDULE.map(
@@ -729,103 +584,6 @@ export default function TeamPhotosSection({ isAdmin }: TeamPhotosSectionProps) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [lightboxPhoto, flatVisiblePhotos]);
 
-  const scrollToUploadForm = (item?: TeamPhotoItem) => {
-    if (item) {
-      setFormSport(item.sport);
-      setFormGender(getTeamPhotoGender(item));
-      setFormRw(RW_LOGOS[item.rw] ? item.rw : 'RW 015');
-    }
-    uploadFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  };
-
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    setUploadError('');
-    setStatusFeedback('');
-    try {
-      const compressed = await kompresFotoLokal(file);
-      setPendingWebP(compressed);
-    } catch (err) {
-      setPendingWebP(null);
-      setUploadError(
-        err instanceof Error ? err.message : 'Gagal memproses gambar.'
-      );
-    }
-  };
-
-  const handleUploadSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setUploadError('');
-    setStatusFeedback('');
-
-    if (!pendingWebP) {
-      setUploadError('Silakan pilih file foto terlebih dahulu.');
-      return;
-    }
-
-    setIsUploading(true);
-    const slotId = makePhotoSlotId(formSport, formGender, formRw);
-    const rwInfo = RW_LOGOS[formRw];
-    const teamName = rwInfo?.name || 'Dusun II Wanajaya';
-
-    try {
-      const res = await saveTeamPhoto({
-        id: slotId,
-        sport: formSport,
-        category:
-          formSport === 'Futsal Anak' ? `${formGender} · U-12` : formGender,
-        rw: formRw,
-        teamName,
-        caption:
-          formKeterangan.trim() ||
-          `Skuad kontingen ${formRw} (${teamName}) peserta resmi cabang ${formSport} kategori ${formGender}.`,
-        imageUrl: pendingWebP.dataUrl,
-        size: pendingWebP.size,
-        createdAt: Date.now(),
-        isCustom: true,
-      });
-
-      if (!res.syncedToCloud) {
-        setUploadError(res.errorMessage || 'Gagal menyimpan foto tim.');
-        return;
-      }
-
-      setPendingWebP(null);
-      setFormKeterangan('');
-      setStatusFeedback(
-        `Foto tim ${formRw} (${formSport} ${formGender}) berhasil disimpan secara lokal.`
-      );
-    } catch (err) {
-      setUploadError(
-        err instanceof Error ? err.message : 'Gagal menyimpan foto tim.'
-      );
-    } finally {
-      setIsUploading(false);
-    }
-  };
-
-  const handleDeleteFoto = async (photoId: string) => {
-    setDeletingId(photoId);
-    setUploadError('');
-    setStatusFeedback('');
-    try {
-      const res = await removeTeamPhoto(photoId);
-      if (!res.syncedToCloud) {
-        setUploadError(res.errorMessage || 'Gagal menghapus foto tim.');
-        return;
-      }
-      setStatusFeedback('Foto tim berhasil dihapus.');
-    } catch (err) {
-      setUploadError(
-        err instanceof Error ? err.message : 'Gagal menghapus foto tim.'
-      );
-    } finally {
-      setDeletingId(null);
-    }
-  };
-
   const activeLightboxIndex = lightboxPhoto
     ? flatVisiblePhotos.findIndex((p) => p.id === lightboxPhoto.id)
     : -1;
@@ -904,17 +662,6 @@ export default function TeamPhotosSection({ isAdmin }: TeamPhotosSectionProps) {
                 })}
               </div>
             </div>
-
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={() => scrollToUploadForm()}
-                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 text-xs font-bold hover:shadow-[0_0_20px_rgba(34,211,238,0.35)] active:scale-95 transition-all flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <ImagePlus className="w-4 h-4" />
-                <span>Upload Foto Tim</span>
-              </button>
-            )}
           </div>
 
           {/* Threads Feed Rows or Empty State */}
@@ -948,228 +695,12 @@ export default function TeamPhotosSection({ isAdmin }: TeamPhotosSectionProps) {
                   subtitle={group.subtitle}
                   summary={group.summary}
                   photos={group.photos}
-                  isAdmin={isAdmin}
                   isLast={idx === groupedThreads.length - 1}
                   onSelectPhoto={setLightboxPhoto}
-                  onEditPhoto={scrollToUploadForm}
-                  onRemovePhoto={handleDeleteFoto}
                 />
               ))}
             </div>
           )}
-
-          {/* Panel Upload Foto Tim Lokal */}
-          <div
-            ref={uploadFormRef}
-            id="upload-foto-tim"
-            className="mt-6 pt-6 border-t border-white/15 space-y-5"
-          >
-            <div>
-              <h3 className="text-base sm:text-lg font-extrabold text-white">
-                Upload Foto Tim Peserta
-              </h3>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Kompres otomatis di browser ke WebP (maks. lebar 1280px, kualitas 0.7, maks. 2 MB) dan tersimpan di penyimpanan lokal aplikasi.
-              </p>
-            </div>
-
-            <form
-              onSubmit={handleUploadSubmit}
-              className="rounded-2xl bg-white/[0.03] border border-white/10 p-4 sm:p-5 space-y-4"
-            >
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label htmlFor="team-photo-sport" className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Cabang Olahraga
-                  </label>
-                  <select
-                    id="team-photo-sport"
-                    value={formSport}
-                    onChange={(e) => {
-                      const nextSport = e.target.value as SportKey;
-                      setFormSport(nextSport);
-                      if (nextSport === 'Tenis Meja' || nextSport === 'Futsal Anak') {
-                        setFormGender('Putra');
-                      }
-                    }}
-                    className="w-full min-h-[42px] px-3 py-2 text-xs sm:text-sm rounded-xl glass-input bg-[#0a0f24] text-white border border-white/15"
-                  >
-                    {SPORT_ORDER.map((sport) => (
-                      <option key={sport} value={sport} className="bg-[#0a0f24] text-white">
-                        {sport}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label htmlFor="team-photo-gender" className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Kategori Putra / Putri
-                  </label>
-                  <select
-                    id="team-photo-gender"
-                    value={formGender}
-                    onChange={(e) => setFormGender(e.target.value as GenderKey)}
-                    className="w-full min-h-[42px] px-3 py-2 text-xs sm:text-sm rounded-xl glass-input bg-[#0a0f24] text-white border border-white/15"
-                  >
-                    <option value="Putra" className="bg-[#0a0f24] text-white">
-                      Putra
-                    </option>
-                    <option value="Putri" className="bg-[#0a0f24] text-white">
-                      Putri
-                    </option>
-                  </select>
-                </div>
-
-                <div>
-                  <label htmlFor="team-photo-rw" className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Kontingen RW
-                  </label>
-                  <select
-                    id="team-photo-rw"
-                    value={formRw}
-                    onChange={(e) => setFormRw(e.target.value)}
-                    className="w-full min-h-[42px] px-3 py-2 text-xs sm:text-sm rounded-xl glass-input bg-[#0a0f24] text-white border border-white/15"
-                  >
-                    {Object.entries(RW_LOGOS).map(([rwCode, info]) => (
-                      <option key={rwCode} value={rwCode} className="bg-[#0a0f24] text-white">
-                        {rwCode} · {info.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="team-photo-file-input" className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Pilih Foto Tim (Maks. 5 MB)
-                  </label>
-                  <input
-                    id="team-photo-file-input"
-                    type="file"
-                    accept="image/*"
-                    onChange={handleFileChange}
-                    className="block w-full text-xs text-slate-300 file:mr-3 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-cyan-400 file:text-slate-950 hover:file:bg-cyan-300 cursor-pointer"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="team-photo-keterangan" className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Keterangan (Opsional)
-                  </label>
-                  <input
-                    id="team-photo-keterangan"
-                    type="text"
-                    value={formKeterangan}
-                    onChange={(e) => setFormKeterangan(e.target.value)}
-                    placeholder="Contoh: Skuad inti RW 015"
-                    className="w-full min-h-[42px] px-3.5 py-2 text-xs sm:text-sm rounded-xl glass-input bg-[#0a0f24] text-white border border-white/15"
-                  />
-                </div>
-              </div>
-
-              {pendingWebP && (
-                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 pt-1">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={pendingWebP.dataUrl}
-                    alt="Pratinjau foto sebelum simpan"
-                    loading="lazy"
-                    width={300}
-                    className="rounded-xl border border-white/15 bg-slate-900 object-cover max-w-full"
-                  />
-                  <div className="text-xs text-slate-300 space-y-1">
-                    <p className="font-semibold text-emerald-300">Siap Disimpan (WebP)</p>
-                    <p>Dimensi: {pendingWebP.width} × {pendingWebP.height} px</p>
-                    <p>Ukuran terkompres: {formatUkuranFile(pendingWebP.size)}</p>
-                  </div>
-                </div>
-              )}
-
-              {uploadError && (
-                <p role="alert" className="text-xs text-rose-300 font-semibold">
-                  {uploadError}
-                </p>
-              )}
-
-              {statusFeedback && (
-                <div
-                  role="status"
-                  className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-between gap-3 text-xs text-emerald-100"
-                >
-                  <span>{statusFeedback}</span>
-                  <button
-                    type="button"
-                    onClick={() => setStatusFeedback('')}
-                    aria-label="Tutup notifikasi"
-                    className="min-w-[28px] min-h-[28px] flex items-center justify-center rounded-lg hover:bg-white/10 cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )}
-
-              <div className="flex items-center justify-end">
-                <button
-                  type="submit"
-                  disabled={isUploading}
-                  className="min-h-[44px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 text-xs font-bold disabled:opacity-50 cursor-pointer flex items-center gap-2"
-                >
-                  <Upload className="w-4 h-4" />
-                  <span>{isUploading ? 'Menyimpan...' : 'Simpan Foto'}</span>
-                </button>
-              </div>
-            </form>
-
-            {customTeamPhotos.length > 0 && (
-              <div className="space-y-3">
-                <h4 className="text-sm font-bold text-white">
-                  Foto Tim Tersimpan ({customTeamPhotos.length})
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {customTeamPhotos.map((foto) => (
-                    <div
-                      key={foto.id}
-                      className="rounded-2xl bg-white/[0.03] border border-white/10 overflow-hidden flex flex-col"
-                    >
-                      <div className="bg-slate-950 flex items-center justify-center overflow-hidden">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={foto.imageUrl}
-                          alt={foto.caption || `Foto tim ${foto.rw}`}
-                          loading="lazy"
-                          width={300}
-                          className="w-full h-48 object-cover"
-                        />
-                      </div>
-                      <div className="p-3.5 space-y-2 flex-1 flex flex-col justify-between">
-                        <div>
-                          <p className="text-xs font-bold text-white">
-                            {foto.rw} · {foto.sport} ({getTeamPhotoGender(foto)})
-                          </p>
-                          <p className="text-xs text-slate-300 mt-1 line-clamp-2">
-                            {foto.caption}
-                          </p>
-                        </div>
-                        <div className="pt-1">
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteFoto(foto.id)}
-                            disabled={deletingId === foto.id}
-                            className="min-h-[36px] px-3 py-1.5 rounded-xl bg-rose-500/85 hover:bg-rose-500 text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            <span>{deletingId === foto.id ? 'Menghapus...' : 'Hapus'}</span>
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
         </div>
       </div>
 
