@@ -45,19 +45,31 @@
     },
     "GalleryPhoto": {
       "title": "GalleryPhoto",
-      "description": "Tournament gallery photo uploaded by admin and synced to the slider across all devices.",
+      "description": "Legacy gallery metadata referencing uploaded Storage URLs.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "title": { "type": "string", "maxLength": 160 },
         "category": { "type": "string", "enum": ["Bulutangkis", "Bola Voli", "Tenis Meja", "Futsal Anak", "Seremoni"] },
-        "imageUrl": { "type": "string", "maxLength": 900000 },
+        "imageUrl": { "type": "string", "maxLength": 2048, "pattern": "^https://" },
         "caption": { "type": "string", "maxLength": 500 },
         "date": { "type": "string", "maxLength": 80 },
         "isCustom": { "type": "boolean" },
         "createdAt": { "type": "number" }
       },
       "required": ["id", "title", "category", "imageUrl", "caption", "date"]
+    },
+    "TeamPhoto": {
+      "title": "TeamPhoto",
+      "description": "Metadata for team photo uploaded to Firebase Storage. Only downloadURL, path, size, and createdAt are persisted in Firestore.",
+      "type": "object",
+      "properties": {
+        "downloadURL": { "type": "string", "maxLength": 2048, "pattern": "^https://" },
+        "path": { "type": "string", "maxLength": 512, "pattern": "^team-photos/[a-zA-Z0-9_./\\-]+\\.webp$" },
+        "size": { "type": "number" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["downloadURL", "path", "size", "createdAt"]
     },
     "AdminUser": {
       "title": "AdminUser",
@@ -95,7 +107,11 @@
     },
     "/gallery_items/{itemId}": {
       "schema": { "$ref": "#/entities/GalleryPhoto" },
-      "description": "Stores uploaded tournament gallery photos displayed in the gallery slider."
+      "description": "Legacy gallery items collection."
+    },
+    "/team_photos/{photoId}": {
+      "schema": { "$ref": "#/entities/TeamPhoto" },
+      "description": "Stores Firebase Storage references (downloadURL, path, size, createdAt) for uploaded team photos."
     },
     "/admins/{uid}": {
       "schema": { "$ref": "#/entities/AdminUser" },

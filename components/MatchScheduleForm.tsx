@@ -98,6 +98,7 @@ function TeamLogoPreview({ rw }: { rw: string }) {
         <img
           src={info.logo}
           alt={`Logo ${rw}`}
+          loading="lazy"
           referrerPolicy="no-referrer"
           className="w-full h-full object-contain rounded-lg"
         />
@@ -107,6 +108,7 @@ function TeamLogoPreview({ rw }: { rw: string }) {
           alt={`Logo ${rw}`}
           width={40}
           height={40}
+          loading="lazy"
           referrerPolicy="no-referrer"
           className="w-full h-full object-contain rounded-lg"
         />

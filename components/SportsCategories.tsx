@@ -44,6 +44,7 @@ export default function SportsCategories({ onViewSchedule }: SportsCategoriesPro
                     src={sport.image}
                     alt={`Cabang Olahraga ${sport.name} PORDUS Wanajaya`}
                     fill
+                    loading="lazy"
                     className="object-cover group-hover:scale-105 transition-transform duration-500"
                     referrerPolicy="no-referrer"
                   />
@@ -138,6 +139,7 @@ export default function SportsCategories({ onViewSchedule }: SportsCategoriesPro
                 src={selectedSport.image}
                 alt={selectedSport.name}
                 fill
+                loading="lazy"
                 className="object-cover"
                 referrerPolicy="no-referrer"
               />

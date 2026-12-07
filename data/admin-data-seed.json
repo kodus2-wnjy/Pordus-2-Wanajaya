@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-03T03:35:41.253Z",
+  "updatedAt": "2026-12-07T08:32:13.927Z",
   "customMatches": [
     {
       "id": "custom-1794824845119",
@@ -2370,6 +2370,29 @@
   ],
   "defaultMatchOverrides": {},
   "resultOverrides": {
+    "custom-1794830356377": {
+      "status": "Selesai",
+      "scoreA": 2,
+      "scoreB": 0,
+      "winner": "RW 016",
+      "sets": [
+        {
+          "set": 1,
+          "scoreA": 25,
+          "scoreB": 19
+        },
+        {
+          "set": 2,
+          "scoreA": 25,
+          "scoreB": 16
+        },
+        {
+          "set": 3,
+          "scoreA": 0,
+          "scoreB": 0
+        }
+      ]
+    },
     "custom-1794829759870": {
       "status": "Selesai",
       "scoreA": 7,
@@ -2409,6 +2432,53 @@
           "team": "B",
           "playerName": "Babang",
           "goals": 1,
+          "minute": ""
+        }
+      ]
+    },
+    "custom-1794830140646": {
+      "status": "Selesai",
+      "scoreA": 2,
+      "scoreB": 1,
+      "winner": "RW 017",
+      "badmintonDoubles": [
+        {
+          "partai": 1,
+          "label": "Ganda 1",
+          "pairA": "",
+          "pairB": "",
+          "scoreA": 42,
+          "scoreB": 19
+        },
+        {
+          "partai": 2,
+          "label": "Ganda 2",
+          "pairA": "",
+          "pairB": "",
+          "scoreA": 41,
+          "scoreB": 42
+        },
+        {
+          "partai": 3,
+          "label": "Ganda 3",
+          "pairA": "",
+          "pairB": "",
+          "scoreA": 42,
+          "scoreB": 30
+        }
+      ]
+    },
+    "custom-1794830320939": {
+      "status": "Selesai",
+      "scoreA": 0,
+      "scoreB": 2,
+      "winner": "RW 022",
+      "futsalGoalScorers": [
+        {
+          "id": "scorer-1796555335514-1",
+          "team": "B",
+          "playerName": "022",
+          "goals": 2,
           "minute": ""
         }
       ]
@@ -2488,6 +2558,67 @@
           "set": 3,
           "scoreA": 0,
           "scoreB": 0
+        }
+      ]
+    },
+    "custom-1794830045729": {
+      "status": "Selesai",
+      "scoreA": 2,
+      "scoreB": 0,
+      "winner": "RW 013",
+      "sets": [
+        {
+          "set": 1,
+          "scoreA": 25,
+          "scoreB": 12
+        },
+        {
+          "set": 2,
+          "scoreA": 25,
+          "scoreB": 9
+        },
+        {
+          "set": 3,
+          "scoreA": 0,
+          "scoreB": 0
+        }
+      ]
+    },
+    "custom-1794830284701": {
+      "status": "Selesai",
+      "scoreA": 0,
+      "scoreB": 1,
+      "winner": "RW 017",
+      "futsalGoalScorers": [
+        {
+          "id": "scorer-1796555284283-1",
+          "team": "B",
+          "playerName": "A",
+          "goals": 1,
+          "minute": ""
+        }
+      ]
+    },
+    "custom-1796113599759": {
+      "status": "Selesai",
+      "scoreA": 2,
+      "scoreB": 1,
+      "winner": "RW 017",
+      "sets": [
+        {
+          "set": 1,
+          "scoreA": 25,
+          "scoreB": 17
+        },
+        {
+          "set": 2,
+          "scoreA": 19,
+          "scoreB": 24
+        },
+        {
+          "set": 3,
+          "scoreA": 15,
+          "scoreB": 10
         }
       ]
     },
@@ -2742,6 +2873,54 @@
         }
       ]
     },
+    "custom-1796084016077": {
+      "status": "Selesai",
+      "scoreA": 4,
+      "scoreB": 1,
+      "winner": "RW 016",
+      "tableTennisMatches": [
+        {
+          "partai": 1,
+          "label": "Ganda 1",
+          "playerA": "",
+          "playerB": "",
+          "scoreA": 1,
+          "scoreB": 3
+        },
+        {
+          "partai": 2,
+          "label": "Tunggal 1",
+          "playerA": "",
+          "playerB": "",
+          "scoreA": 3,
+          "scoreB": 0
+        },
+        {
+          "partai": 3,
+          "label": "Ganda 2",
+          "playerA": "",
+          "playerB": "",
+          "scoreA": 3,
+          "scoreB": 0
+        },
+        {
+          "partai": 4,
+          "label": "Tunggal 2",
+          "playerA": "",
+          "playerB": "",
+          "scoreA": 3,
+          "scoreB": 0
+        },
+        {
+          "partai": 5,
+          "label": "Ganda 3",
+          "playerA": "",
+          "playerB": "",
+          "scoreA": 3,
+          "scoreB": 0
+        }
+      ]
+    },
     "custom-1794829820459": {
       "status": "Selesai",
       "scoreA": 2,
@@ -2765,6 +2944,29 @@
         }
       ]
     },
+    "custom-1794830086077": {
+      "status": "Selesai",
+      "scoreA": 2,
+      "scoreB": 1,
+      "winner": "RW 022",
+      "sets": [
+        {
+          "set": 1,
+          "scoreA": 21,
+          "scoreB": 25
+        },
+        {
+          "set": 2,
+          "scoreA": 25,
+          "scoreB": 15
+        },
+        {
+          "set": 3,
+          "scoreA": 15,
+          "scoreB": 10
+        }
+      ]
+    },
     "custom-1794825840433": {
       "status": "Selesai",
       "scoreA": 2,
@@ -2785,6 +2987,54 @@
           "set": 3,
           "scoreA": 0,
           "scoreB": 0
+        }
+      ]
+    },
+    "custom-1794830438728": {
+      "status": "Selesai",
+      "scoreA": 2,
+      "scoreB": 3,
+      "winner": "RW 022",
+      "tableTennisMatches": [
+        {
+          "partai": 1,
+          "label": "Ganda 1",
+          "playerA": "",
+          "playerB": "",
+          "scoreA": 2,
+          "scoreB": 3
+        },
+        {
+          "partai": 2,
+          "label": "Tunggal 1",
+          "playerA": "",
+          "playerB": "",
+          "scoreA": 1,
+          "scoreB": 3
+        },
+        {
+          "partai": 3,
+          "label": "Ganda 2",
+          "playerA": "",
+          "playerB": "",
+          "scoreA": 3,
+          "scoreB": 0
+        },
+        {
+          "partai": 4,
+          "label": "Tunggal 2",
+          "playerA": "",
+          "playerB": "",
+          "scoreA": 3,
+          "scoreB": 1
+        },
+        {
+          "partai": 5,
+          "label": "Ganda 3",
+          "playerA": "",
+          "playerB": "",
+          "scoreA": 2,
+          "scoreB": 3
         }
       ]
     },
@@ -3002,6 +3252,38 @@
         }
       ]
     },
+    "custom-1794830180456": {
+      "status": "Selesai",
+      "scoreA": 3,
+      "scoreB": 0,
+      "winner": "RW 016",
+      "badmintonDoubles": [
+        {
+          "partai": 1,
+          "label": "Ganda 1",
+          "pairA": "",
+          "pairB": "",
+          "scoreA": 42,
+          "scoreB": 17
+        },
+        {
+          "partai": 2,
+          "label": "Ganda 2",
+          "pairA": "",
+          "pairB": "",
+          "scoreA": 42,
+          "scoreB": 16
+        },
+        {
+          "partai": 3,
+          "label": "Ganda 3",
+          "pairA": "",
+          "pairB": "",
+          "scoreA": 42,
+          "scoreB": 26
+        }
+      ]
+    },
     "custom-1794829968568": {
       "status": "Selesai",
       "scoreA": 5,
@@ -3050,6 +3332,38 @@
         }
       ]
     },
+    "custom-1794830224553": {
+      "status": "Selesai",
+      "scoreA": 2,
+      "scoreB": 1,
+      "winner": "RW 015",
+      "badmintonDoubles": [
+        {
+          "partai": 1,
+          "label": "Ganda 1",
+          "pairA": "",
+          "pairB": "",
+          "scoreA": 42,
+          "scoreB": 23
+        },
+        {
+          "partai": 2,
+          "label": "Ganda 2",
+          "pairA": "",
+          "pairB": "",
+          "scoreA": 31,
+          "scoreB": 42
+        },
+        {
+          "partai": 3,
+          "label": "Ganda 3",
+          "pairA": "",
+          "pairB": "",
+          "scoreA": 42,
+          "scoreB": 28
+        }
+      ]
+    },
     "custom-1794825139728": {
       "status": "Selesai",
       "scoreA": 5,
@@ -3093,6 +3407,102 @@
           "label": "Ganda 3",
           "playerA": "Fauji / Wahyu",
           "playerB": "Tusiman / Jonson",
+          "scoreA": 3,
+          "scoreB": 0
+        }
+      ]
+    },
+    "custom-1794830470350": {
+      "status": "Selesai",
+      "scoreA": 4,
+      "scoreB": 1,
+      "winner": "RW 013",
+      "tableTennisMatches": [
+        {
+          "partai": 1,
+          "label": "Ganda 1",
+          "playerA": "",
+          "playerB": "",
+          "scoreA": 2,
+          "scoreB": 3
+        },
+        {
+          "partai": 2,
+          "label": "Tunggal 1",
+          "playerA": "",
+          "playerB": "",
+          "scoreA": 3,
+          "scoreB": 0
+        },
+        {
+          "partai": 3,
+          "label": "Ganda 2",
+          "playerA": "",
+          "playerB": "",
+          "scoreA": 3,
+          "scoreB": 0
+        },
+        {
+          "partai": 4,
+          "label": "Tunggal 2",
+          "playerA": "",
+          "playerB": "",
+          "scoreA": 3,
+          "scoreB": 0
+        },
+        {
+          "partai": 5,
+          "label": "Ganda 3",
+          "playerA": "",
+          "playerB": "",
+          "scoreA": 3,
+          "scoreB": 0
+        }
+      ]
+    },
+    "custom-1796084056666": {
+      "status": "Selesai",
+      "scoreA": 3,
+      "scoreB": 2,
+      "winner": "RW 015",
+      "tableTennisMatches": [
+        {
+          "partai": 1,
+          "label": "Ganda 1",
+          "playerA": "",
+          "playerB": "",
+          "scoreA": 3,
+          "scoreB": 0
+        },
+        {
+          "partai": 2,
+          "label": "Tunggal 1",
+          "playerA": "",
+          "playerB": "",
+          "scoreA": 2,
+          "scoreB": 3
+        },
+        {
+          "partai": 3,
+          "label": "Ganda 2",
+          "playerA": "",
+          "playerB": "",
+          "scoreA": 3,
+          "scoreB": 0
+        },
+        {
+          "partai": 4,
+          "label": "Tunggal 2",
+          "playerA": "",
+          "playerB": "",
+          "scoreA": 0,
+          "scoreB": 3
+        },
+        {
+          "partai": 5,
+          "label": "Ganda 3",
+          "playerA": "",
+          "playerB": "",
           "scoreA": 3,
           "scoreB": 0
         }

@@ -81,6 +81,9 @@ export interface TeamPhotoItem {
   teamName: string;
   caption: string;
   imageUrl: string;
+  storagePath?: string;
+  size?: number;
+  createdAt?: number;
   rosterNote?: string;
   isCustom?: boolean;
 }

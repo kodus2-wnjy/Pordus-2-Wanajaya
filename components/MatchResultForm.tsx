@@ -53,6 +53,7 @@ function TeamLogoBox({ logo, rw }: { logo?: string; rw: string }) {
         <img
           src={logo}
           alt={`Logo ${rw}`}
+          loading="lazy"
           referrerPolicy="no-referrer"
           className="w-full h-full object-contain rounded-lg"
         />
@@ -62,6 +63,7 @@ function TeamLogoBox({ logo, rw }: { logo?: string; rw: string }) {
           alt={`Logo ${rw}`}
           width={48}
           height={48}
+          loading="lazy"
           referrerPolicy="no-referrer"
           className="w-full h-full object-contain rounded-lg"
         />

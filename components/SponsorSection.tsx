@@ -60,6 +60,7 @@ export default function SponsorSection() {
                       src={sponsor.logo}
                       alt={`Logo Sponsor ${sponsor.name}`}
                       fill
+                      loading="lazy"
                       sizes="(max-width: 640px) 90vw, 320px"
                       className="object-contain"
                       referrerPolicy="no-referrer"

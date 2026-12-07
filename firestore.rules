@@ -88,11 +88,30 @@ service cloud.firestore {
         isValidId(data.id) &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
         data.category in ['Bulutangkis', 'Bola Voli', 'Tenis Meja', 'Futsal Anak', 'Seremoni'] &&
-        data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 900000 &&
+        data.imageUrl is string && data.imageUrl.size() >= 8 && data.imageUrl.size() <= 2048 &&
+        data.imageUrl.matches('^https://.*') &&
         data.caption is string && data.caption.size() <= 500 &&
         data.date is string && data.date.size() >= 1 && data.date.size() <= 80 &&
         (!('isCustom' in data) || data.isCustom is bool) &&
         (!('createdAt' in data) || data.createdAt is number);
+    }
+
+    function isValidTeamPhoto(data) {
+      return data.keys().hasAll(['downloadURL', 'path', 'size', 'createdAt']) &&
+        data.keys().hasOnly(['downloadURL', 'path', 'size', 'createdAt']) &&
+        data.downloadURL is string &&
+        data.downloadURL.size() >= 8 &&
+        data.downloadURL.size() <= 2048 &&
+        data.downloadURL.matches('^https://.*') &&
+        data.path is string &&
+        data.path.size() >= 1 &&
+        data.path.size() <= 512 &&
+        data.path.matches('^team-photos/[a-zA-Z0-9_./\\-]+\\.webp$') &&
+        data.size is number &&
+        data.size > 0 &&
+        data.size <= 2097152 &&
+        data.createdAt is number &&
+        data.createdAt > 0;
     }
 
     function isValidComment(data) {
@@ -151,6 +170,16 @@ service cloud.firestore {
         (!('createdAt' in existing()) || ('createdAt' in incoming() && incoming().createdAt == existing().createdAt)) &&
         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'imageUrl', 'caption', 'date']);
       allow delete: if isValidId(itemId);
+    }
+
+    // Team photo Storage references (downloadURL, path, size, createdAt only; no base64)
+    match /team_photos/{photoId} {
+      allow get: if isValidId(photoId);
+      allow list: if true;
+      allow create: if isValidId(photoId) && isValidTeamPhoto(incoming());
+      allow update: if isValidId(photoId) && isValidTeamPhoto(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['downloadURL', 'path', 'size', 'createdAt']);
+      allow delete: if isValidId(photoId);
     }
 
     // Public tournament comments & replies (PII-free) - readable & schema-validated sync across all devices

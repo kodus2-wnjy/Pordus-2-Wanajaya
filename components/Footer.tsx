@@ -22,6 +22,7 @@ export default function Footer() {
                 alt="Logo Resmi PORDUS 2 Wanajaya"
                 width={40}
                 height={40}
+                loading="lazy"
                 className="w-full h-full object-contain rounded-lg"
                 referrerPolicy="no-referrer"
               />

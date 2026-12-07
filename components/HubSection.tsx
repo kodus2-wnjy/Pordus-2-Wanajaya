@@ -643,6 +643,7 @@ function RwLogoImage({
       <img
         src={src}
         alt={alt}
+        loading="lazy"
         referrerPolicy="no-referrer"
         className={className}
       />
@@ -654,6 +655,7 @@ function RwLogoImage({
       alt={alt}
       width={size}
       height={size}
+      loading="lazy"
       className={className}
       referrerPolicy="no-referrer"
     />

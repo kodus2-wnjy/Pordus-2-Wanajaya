@@ -79,6 +79,7 @@ export default function CommitteeStructure() {
                     src={CHAIRPERSON.photo}
                     alt={`${CHAIRPERSON.role} Komite Olahraga Dusun II - ${CHAIRPERSON.name}`}
                     fill
+                    loading="lazy"
                     sizes="(max-width: 640px) 240px, 280px"
                     className="object-cover object-top"
                     referrerPolicy="no-referrer"
@@ -136,6 +137,7 @@ export default function CommitteeStructure() {
                       src={member.photo}
                       alt={`${member.role} Komite Olahraga Dusun II - ${member.name}`}
                       fill
+                      loading="lazy"
                       sizes="(max-width: 640px) 44vw, (max-width: 1024px) 44vw, 260px"
                       className="object-cover object-top"
                       referrerPolicy="no-referrer"

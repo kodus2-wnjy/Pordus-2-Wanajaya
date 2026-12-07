@@ -76,7 +76,12 @@ function normalizeMatchesDataset(raw: unknown): MatchesAdminDataset {
         ? (obj.resultOverrides as Record<string, MatchResultPayload>)
         : {},
     teamPhotos: Array.isArray(obj.teamPhotos)
-      ? (obj.teamPhotos as TeamPhotoItem[])
+      ? (obj.teamPhotos as TeamPhotoItem[]).filter(
+          (p) =>
+            p &&
+            typeof p.imageUrl === 'string' &&
+            !/^data:/i.test(p.imageUrl.trim())
+        )
       : [],
   };
 }
