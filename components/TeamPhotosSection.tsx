@@ -54,7 +54,10 @@ const FALLBACK_SPORT_IMAGES: Record<string, string[]> = {
   ],
   'Bola Voli::Putri': [
     '/assets/aistudio/RW_013_bcbc6be7.jpg',
-    '/images/volleyball_action_pordus_1792865214031.jpg',
+    '/assets/aistudio/RW_015_29bba774.jpg',
+    '/assets/aistudio/RW_017_0379e9fe.jpg',
+    '/assets/aistudio/RW_022_59d32964.jpg',
+    '/assets/aistudio/RW_025_3876dc18.jpg',
   ],
   'Tenis Meja::Putra': [
     '/images/team_tabletennis_rw025_1796223888856.jpg',
