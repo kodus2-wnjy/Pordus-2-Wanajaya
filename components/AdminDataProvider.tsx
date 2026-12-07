@@ -21,7 +21,7 @@ export interface MatchesAdminDataset {
   teamPhotos: TeamPhotoItem[];
 }
 
-type DatasetSource = 'firestore' | 'fallback';
+type DatasetSource = 'local' | 'fallback';
 
 interface LocalDeletions {
   customMatches: Record<string, number>;
@@ -77,10 +77,7 @@ function normalizeMatchesDataset(raw: unknown): MatchesAdminDataset {
         : {},
     teamPhotos: Array.isArray(obj.teamPhotos)
       ? (obj.teamPhotos as TeamPhotoItem[]).filter(
-          (p) =>
-            p &&
-            typeof p.imageUrl === 'string' &&
-            !/^data:/i.test(p.imageUrl.trim())
+          (p) => p && typeof p.imageUrl === 'string' && p.imageUrl.trim().length > 0
         )
       : [],
   };
@@ -439,13 +436,11 @@ export default function AdminDataProvider({
           const incoming = normalizeMatchesDataset(json.dataset);
           const current = matchesRef.current;
 
-          if (json.source === 'firestore') {
-            // Authoritative Firestore snapshot — apply unless user just mutated locally
+          if (json.source === 'local') {
             if (Date.now() - lastMatchesMutationAtRef.current >= 10000 || !datasetHasAnyData(current)) {
               applyMatchesDataset(incoming);
             }
           } else {
-            // Server is on fallback (e.g., Firestore 429 quota): never wipe richer local data
             if (!datasetHasAnyData(current)) {
               applyMatchesDataset(incoming);
             } else {
@@ -572,10 +567,9 @@ export default function AdminDataProvider({
         };
         if (json?.dataset && matchesMutationSeqRef.current === mySeq) {
           const incoming = normalizeMatchesDataset(json.dataset);
-          if (json.source === 'firestore') {
+          if (json.source === 'local') {
             applyMatchesDataset(incoming, { broadcast: true });
           } else {
-            // Preserve all previous local edits if server responded from 429 fallback
             const merged = mergeFallbackDatasets(
               incoming,
               optimisticNext,

@@ -3,13 +3,6 @@ import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
 import commentsSeedJson from '@/data/comments-seed.json';
-import {
-  FirestoreQuotaError,
-  firestoreDeleteDocument,
-  firestoreQueryCollection,
-  firestoreUpsertDocument,
-  isFirestoreReadQuotaBackedOff,
-} from '@/lib/firestoreRest';
 
 export interface StoredComment {
   id: string;
@@ -27,12 +20,9 @@ interface CommentsStoreData {
 
 const TMP_COMMENTS_PATH = path.join(os.tmpdir(), 'pordus2-comments.json');
 const REPO_COMMENTS_SEED_PATH = path.join(process.cwd(), 'data', 'comments-seed.json');
-const FIRESTORE_CACHE_TTL_MS = 45 * 1000;
 
 interface CommentsGlobalState {
   memoryStore: CommentsStoreData | null;
-  lastFirestoreSyncAt: number;
-  mutationSeq: number;
   writeQueue: Promise<void>;
 }
 
@@ -44,8 +34,6 @@ function getCommentsState(): CommentsGlobalState {
   if (!globalForComments.__pordusCommentsState) {
     globalForComments.__pordusCommentsState = {
       memoryStore: null,
-      lastFirestoreSyncAt: 0,
-      mutationSeq: 0,
       writeQueue: Promise.resolve(),
     };
   }
@@ -159,61 +147,18 @@ async function writeLocalStore(data: CommentsStoreData): Promise<void> {
   ]);
 }
 
-async function readStore(forceRefresh = false): Promise<CommentsStoreData> {
+async function readStore(): Promise<CommentsStoreData> {
   const state = getCommentsState();
-  const now = Date.now();
-  if (
-    state.memoryStore &&
-    ((!forceRefresh && now - state.lastFirestoreSyncAt < FIRESTORE_CACHE_TTL_MS) ||
-      isFirestoreReadQuotaBackedOff())
-  ) {
+  if (state.memoryStore) {
     return state.memoryStore;
   }
-
-  if (isFirestoreReadQuotaBackedOff()) {
-    const local = await readLocalStore();
-    state.memoryStore = local;
-    state.lastFirestoreSyncAt = now;
-    return local;
-  }
-
-  const startSeq = state.mutationSeq;
-  try {
-    const docs = await firestoreQueryCollection('comments', 300);
-    if (state.mutationSeq !== startSeq && state.memoryStore) {
-      return state.memoryStore;
-    }
-    const comments = docs
-      .map((doc) => sanitizeComment({ ...doc.data, id: doc.data.id || doc.id }))
-      .filter((c): c is StoredComment => c !== null)
-      .sort((a, b) => b.createdAt - a.createdAt);
-
-    const fallbackStore = state.memoryStore ?? (await readLocalStore());
-    const nextStore: CommentsStoreData = {
-      comments,
-      deletedIds: fallbackStore.deletedIds,
-    };
-    state.memoryStore = nextStore;
-    state.lastFirestoreSyncAt = now;
-    await writeLocalStore(nextStore);
-    return nextStore;
-  } catch (err) {
-    if (!(err instanceof FirestoreQuotaError)) {
-      console.warn('Firestore read fallback triggered for comments:', err);
-    }
-    if (state.memoryStore) {
-      state.lastFirestoreSyncAt = now;
-      return state.memoryStore;
-    }
-    const local = await readLocalStore();
-    state.memoryStore = local;
-    state.lastFirestoreSyncAt = now;
-    return local;
-  }
+  const local = await readLocalStore();
+  state.memoryStore = local;
+  return local;
 }
 
 export async function GET() {
-  const store = await readStore(false);
+  const store = await readStore();
   return NextResponse.json(
     {
       comments: store.comments,
@@ -248,32 +193,7 @@ export async function POST(req: NextRequest) {
 
   return withCommentsWriteLock(async () => {
     const state = getCommentsState();
-    try {
-      await firestoreUpsertDocument(
-        'comments',
-        sanitized.id,
-        {
-          id: sanitized.id,
-          ...(sanitized.parentId ? { parentId: sanitized.parentId } : {}),
-          name: sanitized.name,
-          rw: sanitized.rw,
-          message: sanitized.message,
-          createdAt: sanitized.createdAt,
-        },
-        { mustNotExist: true }
-      );
-    } catch (err) {
-      console.error('Failed to save comment to Firestore:', err);
-      return NextResponse.json(
-        { error: 'Gagal menyimpan komentar ke database. Coba lagi.' },
-        { status: 500 }
-      );
-    }
-
-    const shouldRefreshBeforeWrite =
-      !isFirestoreReadQuotaBackedOff() &&
-      (!state.memoryStore || Date.now() - state.lastFirestoreSyncAt > 10000);
-    const store = await readStore(shouldRefreshBeforeWrite);
+    const store = await readStore();
     const nextStore: CommentsStoreData = {
       comments: [
         sanitized,
@@ -281,9 +201,7 @@ export async function POST(req: NextRequest) {
       ].sort((a, b) => b.createdAt - a.createdAt),
       deletedIds: store.deletedIds.filter((id) => id !== sanitized.id),
     };
-    state.mutationSeq += 1;
     state.memoryStore = nextStore;
-    state.lastFirestoreSyncAt = Date.now();
     await writeLocalStore(nextStore);
 
     return NextResponse.json({ ok: true, comment: sanitized });
@@ -302,10 +220,7 @@ export async function DELETE(req: NextRequest) {
 
   return withCommentsWriteLock(async () => {
     const state = getCommentsState();
-    const shouldRefreshBeforeWrite =
-      !isFirestoreReadQuotaBackedOff() &&
-      (!state.memoryStore || Date.now() - state.lastFirestoreSyncAt > 10000);
-    const store = await readStore(shouldRefreshBeforeWrite);
+    const store = await readStore();
     const idsToDelete = new Set<string>([cleanId]);
     store.comments.forEach((c) => {
       if (c.parentId === cleanId) {
@@ -313,29 +228,13 @@ export async function DELETE(req: NextRequest) {
       }
     });
 
-    try {
-      await Promise.all(
-        Array.from(idsToDelete).map((targetId) =>
-          firestoreDeleteDocument('comments', targetId)
-        )
-      );
-    } catch (err) {
-      console.error('Failed to delete comment from Firestore:', err);
-      return NextResponse.json(
-        { error: 'Gagal menghapus komentar dari database.' },
-        { status: 500 }
-      );
-    }
-
     const nextStore: CommentsStoreData = {
       comments: store.comments.filter((c) => !idsToDelete.has(c.id)),
       deletedIds: Array.from(
         new Set([...store.deletedIds, ...Array.from(idsToDelete)])
       ).slice(-500),
     };
-    state.mutationSeq += 1;
     state.memoryStore = nextStore;
-    state.lastFirestoreSyncAt = Date.now();
     await writeLocalStore(nextStore);
 
     return NextResponse.json({ ok: true, deletedIds: Array.from(idsToDelete) });

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import {
   Award,
@@ -9,8 +9,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ImagePlus,
-  LogIn,
-  LogOut,
   Maximize2,
   Pencil,
   Shield,
@@ -20,7 +18,6 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import type { User } from 'firebase/auth';
 import {
   INITIAL_TEAM_PHOTOS,
   MATCHES_SCHEDULE,
@@ -29,19 +26,6 @@ import {
   TeamPhotoItem,
 } from '@/data/pordusData';
 import { useAdminData } from '@/components/AdminDataProvider';
-import {
-  ambilDaftarFotoTim,
-  formatUkuranFile,
-  hapusFotoTim,
-  kompresFotoKeWebP,
-  loginGoogle,
-  logoutGoogle,
-  pantauStatusLogin,
-  testFirestoreConnection,
-  uploadDanSimpanFotoTim,
-  type CompressedWebPPhoto,
-  type FotoTimDoc,
-} from '@/lib/upload.js';
 
 interface TeamPhotosSectionProps {
   isAdmin: boolean;
@@ -51,6 +35,18 @@ type SportKey = TeamPhotoItem['sport'];
 type SportFilter = 'Semua' | SportKey;
 type GenderKey = 'Putra' | 'Putri';
 type GenderFilter = 'Semua' | GenderKey;
+
+interface CompressedLocalPhoto {
+  dataUrl: string;
+  size: number;
+  width: number;
+  height: number;
+}
+
+const MAX_ORIGINAL_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_COMPRESSED_BYTES = 2 * 1024 * 1024; // 2 MB
+const MAX_IMAGE_WIDTH = 1280;
+const WEBP_QUALITY = 0.7;
 
 const SPORT_ORDER: SportKey[] = [
   'Bulu Tangkis',
@@ -155,6 +151,81 @@ const THREAD_GROUPS: {
   },
 ];
 
+function formatUkuranFile(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+async function kompresFotoLokal(file: File): Promise<CompressedLocalPhoto> {
+  if (!file || !file.type.startsWith('image/')) {
+    throw new Error('File yang dipilih harus berupa gambar.');
+  }
+  if (file.size > MAX_ORIGINAL_BYTES) {
+    throw new Error(
+      `Ukuran file asli (${formatUkuranFile(file.size)}) melebihi batas maksimal 5 MB.`
+    );
+  }
+  if (typeof createImageBitmap !== 'function') {
+    throw new Error('Browser tidak mendukung createImageBitmap.');
+  }
+
+  const bitmap = await createImageBitmap(file);
+  try {
+    const srcWidth = bitmap.width;
+    const srcHeight = bitmap.height;
+    if (!srcWidth || !srcHeight) {
+      throw new Error('Dimensi gambar tidak valid.');
+    }
+
+    const targetWidth =
+      srcWidth > MAX_IMAGE_WIDTH ? MAX_IMAGE_WIDTH : srcWidth;
+    const targetHeight = Math.max(
+      1,
+      Math.round(srcHeight * (targetWidth / srcWidth))
+    );
+
+    const canvas = document.createElement('canvas');
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('Gagal menyiapkan kanvas kompresi gambar.');
+    }
+    ctx.drawImage(bitmap, 0, 0, targetWidth, targetHeight);
+
+    const blob = await new Promise<Blob | null>((resolve) => {
+      canvas.toBlob(resolve, 'image/webp', WEBP_QUALITY);
+    });
+    if (!blob) {
+      throw new Error('Gagal mengompres gambar ke format WebP.');
+    }
+    if (blob.size > MAX_COMPRESSED_BYTES) {
+      throw new Error(
+        `Ukuran hasil kompres (${formatUkuranFile(blob.size)}) masih di atas 2 MB.`
+      );
+    }
+
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('Gagal membaca hasil kompresi gambar.'));
+      reader.readAsDataURL(blob);
+    });
+
+    return {
+      dataUrl,
+      size: blob.size,
+      width: targetWidth,
+      height: targetHeight,
+    };
+  } finally {
+    bitmap.close();
+  }
+}
+
 function getGenderFromText(category: string): GenderKey {
   return category.toLowerCase().includes('putri') ? 'Putri' : 'Putra';
 }
@@ -168,29 +239,6 @@ function makePhotoSlotId(sport: SportKey, gender: GenderKey, rw: string): string
   const cleanGender = gender.toLowerCase();
   const cleanRw = rw.toLowerCase().replace(/[^a-z0-9]+/g, '');
   return `teamphoto-${cleanSport}-${cleanGender}-${cleanRw}`;
-}
-
-function parseSlotId(slotId: string): {
-  sport: SportKey;
-  gender: GenderKey;
-  rw: string;
-} | null {
-  if (!slotId.startsWith('teamphoto-')) return null;
-  const clean = slotId.replace(/^teamphoto-/, '');
-  const parts = clean.split('-');
-  const sportMap: Record<string, SportKey> = {
-    bulutangkis: 'Bulu Tangkis',
-    bolavoli: 'Bola Voli',
-    tenismeja: 'Tenis Meja',
-    futsalanak: 'Futsal Anak',
-  };
-  const sport = sportMap[parts[0] || ''];
-  if (!sport) return null;
-  const gender: GenderKey = parts[1] === 'putri' ? 'Putri' : 'Putra';
-  const rwSlug = parts.slice(2).join('');
-  const rwMatch = rwSlug.match(/^rw(\d+)$/i);
-  if (!rwMatch) return null;
-  return { sport, gender, rw: `RW ${rwMatch[1]}` };
 }
 
 function SportAvatarIcon({ sport, gender }: { sport: SportKey; gender: GenderKey }) {
@@ -243,7 +291,6 @@ function TeamPhotoMedia({
         fill
         loading="lazy"
         sizes={sizes}
-        referrerPolicy="no-referrer"
         onError={() => setHasError(true)}
         className={className}
       />
@@ -257,7 +304,6 @@ function TeamPhotoMedia({
       alt={alt}
       loading="lazy"
       width={300}
-      referrerPolicy="no-referrer"
       onError={() => setHasError(true)}
       className={`w-full h-full object-cover ${className}`}
     />
@@ -280,7 +326,6 @@ function RwMiniLogo({ src, rw }: { src?: string; rw: string }) {
           src={src}
           alt={`Logo ${rw}`}
           loading="lazy"
-          referrerPolicy="no-referrer"
           className="w-full h-full object-contain"
         />
       </div>
@@ -294,7 +339,6 @@ function RwMiniLogo({ src, rw }: { src?: string; rw: string }) {
         width={28}
         height={28}
         loading="lazy"
-        referrerPolicy="no-referrer"
         className="w-full h-full object-contain"
       />
     </div>
@@ -471,6 +515,17 @@ function ThreadsSportCarouselRow({
                           <Pencil className="w-3 h-3" />
                           <span>Ganti</span>
                         </button>
+                        {item.isCustom && (
+                          <button
+                            type="button"
+                            onClick={() => onRemovePhoto(item.id)}
+                            aria-label={`Hapus foto custom tim ${item.rw}`}
+                            title="Hapus foto custom"
+                            className="min-w-[36px] min-h-[36px] px-2.5 rounded-full bg-black/70 hover:bg-rose-500 text-white border border-white/20 text-[11px] font-semibold flex items-center gap-1 shadow-lg transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
@@ -508,97 +563,28 @@ function ThreadsSportCarouselRow({
 }
 
 export default function TeamPhotosSection({ isAdmin }: TeamPhotosSectionProps) {
-  const { customMatches, defaultMatchOverrides } = useAdminData();
+  const {
+    customMatches,
+    defaultMatchOverrides,
+    customTeamPhotos,
+    saveTeamPhoto,
+    removeTeamPhoto,
+  } = useAdminData();
   const [sportFilter, setSportFilter] = useState<SportFilter>('Semua');
   const [genderFilter, setGenderFilter] = useState<GenderFilter>('Semua');
   const [lightboxPhoto, setLightboxPhoto] = useState<TeamPhotoItem | null>(null);
 
-  // Firebase Auth & Firestore foto_tim state
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [authLoading, setAuthLoading] = useState(false);
-  const [fotoTimList, setFotoTimList] = useState<FotoTimDoc[]>([]);
-  const [listLoading, setListLoading] = useState(false);
-  const [listError, setListError] = useState('');
-
-  // Cloudinary upload form state (tersedia langsung di halaman utama)
+  // Local browser upload form state (tanpa layanan eksternal)
   const [formSport, setFormSport] = useState<SportKey>('Bulu Tangkis');
   const [formGender, setFormGender] = useState<GenderKey>('Putra');
   const [formRw, setFormRw] = useState('RW 015');
   const [formKeterangan, setFormKeterangan] = useState('');
-  const [pendingWebP, setPendingWebP] = useState<CompressedWebPPhoto | null>(null);
+  const [pendingWebP, setPendingWebP] = useState<CompressedLocalPhoto | null>(null);
   const [uploadError, setUploadError] = useState('');
   const [isUploading, setIsUploading] = useState(false);
   const [statusFeedback, setStatusFeedback] = useState('');
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const uploadFormRef = useRef<HTMLDivElement | null>(null);
-
-  const refreshFotoTimList = useCallback(async (activeUser: User | null) => {
-    if (!activeUser) {
-      setFotoTimList([]);
-      setListError('');
-      return;
-    }
-    setListLoading(true);
-    setListError('');
-    try {
-      const items = await ambilDaftarFotoTim();
-      setFotoTimList(items);
-    } catch (err) {
-      const rawMsg = err instanceof Error ? err.message : String(err || '');
-      if (rawMsg.includes('Missing or insufficient permissions') || rawMsg.includes('PERMISSION_DENIED')) {
-        setListError(
-          'Akses Firestore koleksi foto_tim ditolak. Pastikan aturan keamanan (firestore.rules) sudah dideploy ke database Firebase Anda.'
-        );
-      } else if (
-        rawMsg.includes('Quota exceeded') ||
-        rawMsg.includes('resource-exhausted') ||
-        rawMsg.includes('RESOURCE_EXHAUSTED')
-      ) {
-        setListError(
-          'Kuota baca harian gratis Firestore telah habis (reset pukul 00:00 waktu Pasifik). Buka Firebase Console untuk melihat detail kuota atau upgrade.'
-        );
-      } else {
-        setListError('Gagal memuat daftar foto tim dari Firestore.');
-      }
-    } finally {
-      setListLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void testFirestoreConnection();
-    const unsub = pantauStatusLogin((user) => {
-      setCurrentUser(user);
-      void refreshFotoTimList(user);
-    });
-    return () => unsub();
-  }, [refreshFotoTimList]);
-
-  const mappedCustomPhotos = useMemo<TeamPhotoItem[]>(() => {
-    const out: TeamPhotoItem[] = [];
-    for (const foto of fotoTimList) {
-      const parsed = foto.timId ? parseSlotId(foto.timId) : null;
-      if (!parsed || !foto.url) continue;
-      const rwInfo = RW_LOGOS[parsed.rw];
-      out.push({
-        id: foto.timId || foto.id,
-        sport: parsed.sport,
-        category:
-          parsed.sport === 'Futsal Anak'
-            ? `${parsed.gender} · U-12`
-            : parsed.gender,
-        rw: parsed.rw,
-        teamName: rwInfo?.name || 'Dusun II Wanajaya',
-        caption:
-          foto.keterangan ||
-          `Skuad kontingen ${parsed.rw} (${rwInfo?.name || 'Dusun II Wanajaya'}) peserta resmi cabang ${parsed.sport} kategori ${parsed.gender}.`,
-        imageUrl: foto.url,
-        size: foto.size,
-        isCustom: true,
-      });
-    }
-    return out;
-  }, [fotoTimList]);
 
   const allMatches = useMemo<MatchItem[]>(() => {
     const mergedDefaults = MATCHES_SCHEDULE.map(
@@ -621,7 +607,6 @@ export default function TeamPhotosSection({ isAdmin }: TeamPhotosSectionProps) {
             getGenderFromText(m.category) === group.gender
         );
 
-        // Collect all participating RW teams in this sport + gender
         const teamStatsMap = new Map<
           string,
           { roundLabel: string; matchesCount: number }
@@ -649,9 +634,8 @@ export default function TeamPhotosSection({ isAdmin }: TeamPhotosSectionProps) {
           registerTeam(m.teamB.rw, m.round);
         });
 
-        // Overlay uploaded Cloudinary foto_tim matching this sport + gender
         const customByRw = new Map<string, TeamPhotoItem>();
-        mappedCustomPhotos.forEach((p) => {
+        customTeamPhotos.forEach((p) => {
           if (p.sport === group.sport && getTeamPhotoGender(p) === group.gender) {
             if (!customByRw.has(p.rw)) {
               customByRw.set(p.rw, p);
@@ -715,7 +699,7 @@ export default function TeamPhotosSection({ isAdmin }: TeamPhotosSectionProps) {
         };
       })
       .filter((group) => group.photos.length > 0);
-  }, [allMatches, mappedCustomPhotos, sportFilter, genderFilter]);
+  }, [allMatches, customTeamPhotos, sportFilter, genderFilter]);
 
   const flatVisiblePhotos = useMemo(
     () => groupedThreads.flatMap((g) => g.photos),
@@ -745,15 +729,6 @@ export default function TeamPhotosSection({ isAdmin }: TeamPhotosSectionProps) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [lightboxPhoto, flatVisiblePhotos]);
 
-  useEffect(() => {
-    const previewToRevoke = pendingWebP?.previewUrl;
-    return () => {
-      if (previewToRevoke) {
-        URL.revokeObjectURL(previewToRevoke);
-      }
-    };
-  }, [pendingWebP]);
-
   const scrollToUploadForm = (item?: TeamPhotoItem) => {
     if (item) {
       setFormSport(item.sport);
@@ -763,32 +738,6 @@ export default function TeamPhotosSection({ isAdmin }: TeamPhotosSectionProps) {
     uploadFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
-  const handleGoogleLogin = async () => {
-    setUploadError('');
-    setAuthLoading(true);
-    try {
-      await loginGoogle();
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err || '');
-      if (!msg.includes('popup-closed-by-user')) {
-        setUploadError(`Gagal login Google: ${msg}`);
-      }
-    } finally {
-      setAuthLoading(false);
-    }
-  };
-
-  const handleGoogleLogout = async () => {
-    setAuthLoading(true);
-    try {
-      await logoutGoogle();
-      setFotoTimList([]);
-      setStatusFeedback('');
-    } finally {
-      setAuthLoading(false);
-    }
-  };
-
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -796,7 +745,7 @@ export default function TeamPhotosSection({ isAdmin }: TeamPhotosSectionProps) {
     setUploadError('');
     setStatusFeedback('');
     try {
-      const compressed = await kompresFotoKeWebP(file);
+      const compressed = await kompresFotoLokal(file);
       setPendingWebP(compressed);
     } catch (err) {
       setPendingWebP(null);
@@ -811,10 +760,6 @@ export default function TeamPhotosSection({ isAdmin }: TeamPhotosSectionProps) {
     setUploadError('');
     setStatusFeedback('');
 
-    if (!currentUser) {
-      setUploadError('Login dulu');
-      return;
-    }
     if (!pendingWebP) {
       setUploadError('Silakan pilih file foto terlebih dahulu.');
       return;
@@ -822,77 +767,60 @@ export default function TeamPhotosSection({ isAdmin }: TeamPhotosSectionProps) {
 
     setIsUploading(true);
     const slotId = makePhotoSlotId(formSport, formGender, formRw);
+    const rwInfo = RW_LOGOS[formRw];
+    const teamName = rwInfo?.name || 'Dusun II Wanajaya';
 
     try {
-      await uploadDanSimpanFotoTim(pendingWebP, {
-        timId: slotId,
-        keterangan: formKeterangan.trim(),
+      const res = await saveTeamPhoto({
+        id: slotId,
+        sport: formSport,
+        category:
+          formSport === 'Futsal Anak' ? `${formGender} · U-12` : formGender,
+        rw: formRw,
+        teamName,
+        caption:
+          formKeterangan.trim() ||
+          `Skuad kontingen ${formRw} (${teamName}) peserta resmi cabang ${formSport} kategori ${formGender}.`,
+        imageUrl: pendingWebP.dataUrl,
+        size: pendingWebP.size,
+        createdAt: Date.now(),
+        isCustom: true,
       });
+
+      if (!res.syncedToCloud) {
+        setUploadError(res.errorMessage || 'Gagal menyimpan foto tim.');
+        return;
+      }
+
       setPendingWebP(null);
       setFormKeterangan('');
       setStatusFeedback(
-        `Foto tim ${formRw} (${formSport} ${formGender}) berhasil diupload ke Cloudinary dan disimpan ke Firestore.`
+        `Foto tim ${formRw} (${formSport} ${formGender}) berhasil disimpan secara lokal.`
       );
-      await refreshFotoTimList(currentUser);
     } catch (err) {
-      const rawMsg = err instanceof Error ? err.message : String(err || '');
-      if (rawMsg === 'Login dulu') {
-        setUploadError('Login dulu');
-      } else if (
-        rawMsg.includes('Missing or insufficient permissions') ||
-        rawMsg.includes('PERMISSION_DENIED')
-      ) {
-        setUploadError(
-          'Izin Firestore ditolak. Pastikan aturan keamanan koleksi foto_tim sudah dideploy ke Firebase.'
-        );
-      } else if (
-        rawMsg.includes('Quota exceeded') ||
-        rawMsg.includes('resource-exhausted') ||
-        rawMsg.includes('RESOURCE_EXHAUSTED')
-      ) {
-        setUploadError(
-          'Kuota harian gratis Firestore telah habis (reset pukul 00:00 waktu Pasifik). Coba lagi nanti atau upgrade paket Firestore.'
-        );
-      } else {
-        setUploadError(rawMsg || 'Gagal mengupload foto.');
-      }
+      setUploadError(
+        err instanceof Error ? err.message : 'Gagal menyimpan foto tim.'
+      );
     } finally {
       setIsUploading(false);
     }
   };
 
-  const handleDeleteFoto = async (fotoId: string) => {
-    if (!currentUser) {
-      setUploadError('Login dulu');
-      return;
-    }
-    setDeletingId(fotoId);
+  const handleDeleteFoto = async (photoId: string) => {
+    setDeletingId(photoId);
     setUploadError('');
     setStatusFeedback('');
     try {
-      await hapusFotoTim(fotoId);
-      setFotoTimList((prev) => prev.filter((item) => item.id !== fotoId));
-      setStatusFeedback('Dokumen foto berhasil dihapus dari Firestore.');
-    } catch (err) {
-      const rawMsg = err instanceof Error ? err.message : String(err || '');
-      if (
-        rawMsg.includes('Missing or insufficient permissions') ||
-        rawMsg.includes('PERMISSION_DENIED')
-      ) {
-        setUploadError(
-          'Izin hapus Firestore ditolak. Hanya pemilik foto yang dapat menghapus dokumen ini.'
-        );
-      } else if (
-        rawMsg.includes('Quota exceeded') ||
-        rawMsg.includes('resource-exhausted') ||
-        rawMsg.includes('RESOURCE_EXHAUSTED')
-      ) {
-        setUploadError(
-          'Kuota harian gratis Firestore telah habis (reset pukul 00:00 waktu Pasifik).'
-        );
-      } else {
-        setUploadError(rawMsg || 'Gagal menghapus dokumen foto.');
+      const res = await removeTeamPhoto(photoId);
+      if (!res.syncedToCloud) {
+        setUploadError(res.errorMessage || 'Gagal menghapus foto tim.');
+        return;
       }
+      setStatusFeedback('Foto tim berhasil dihapus.');
+    } catch (err) {
+      setUploadError(
+        err instanceof Error ? err.message : 'Gagal menghapus foto tim.'
+      );
     } finally {
       setDeletingId(null);
     }
@@ -921,7 +849,7 @@ export default function TeamPhotosSection({ isAdmin }: TeamPhotosSectionProps) {
 
         {/* Threads-style Feed Container */}
         <div className="glass-card rounded-3xl border border-white/15 p-3.5 sm:p-6 md:p-8">
-          {/* Sport Filter + Putra/Putri Category Filter + Admin Upload Trigger */}
+          {/* Sport Filter + Putra/Putri Category Filter */}
           <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 pb-4 sm:pb-5 border-b border-white/10">
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 min-w-0">
               {/* Sport Filter Tabs */}
@@ -977,14 +905,16 @@ export default function TeamPhotosSection({ isAdmin }: TeamPhotosSectionProps) {
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => scrollToUploadForm()}
-              className="min-h-[44px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 text-xs font-bold hover:shadow-[0_0_20px_rgba(34,211,238,0.35)] active:scale-95 transition-all flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <ImagePlus className="w-4 h-4" />
-              <span>Upload Foto Tim</span>
-            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => scrollToUploadForm()}
+                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 text-xs font-bold hover:shadow-[0_0_20px_rgba(34,211,238,0.35)] active:scale-95 transition-all flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <ImagePlus className="w-4 h-4" />
+                <span>Upload Foto Tim</span>
+              </button>
+            )}
           </div>
 
           {/* Threads Feed Rows or Empty State */}
@@ -1022,61 +952,26 @@ export default function TeamPhotosSection({ isAdmin }: TeamPhotosSectionProps) {
                   isLast={idx === groupedThreads.length - 1}
                   onSelectPhoto={setLightboxPhoto}
                   onEditPhoto={scrollToUploadForm}
-                  onRemovePhoto={() => undefined}
+                  onRemovePhoto={handleDeleteFoto}
                 />
               ))}
             </div>
           )}
 
-          {/* Panel Upload Cloudinary & Galeri Firestore foto_tim */}
+          {/* Panel Upload Foto Tim Lokal */}
           <div
             ref={uploadFormRef}
-            id="upload-foto-cloudinary"
+            id="upload-foto-tim"
             className="mt-6 pt-6 border-t border-white/15 space-y-5"
           >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h3 className="text-base sm:text-lg font-extrabold text-white">
-                  Upload &amp; Galeri Foto Tim (Cloudinary)
-                </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Kompres otomatis di browser ke WebP (maks. lebar 1280px, kualitas 0.7, maks. 2 MB), upload ke Cloudinary, lalu simpan referensi ke Firestore.
-                </p>
-              </div>
-
-              {currentUser ? (
-                <div className="flex items-center gap-2.5 self-start sm:self-auto">
-                  <span className="text-xs text-emerald-300 font-medium truncate max-w-[200px]">
-                    {currentUser.email || currentUser.uid}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleGoogleLogout}
-                    disabled={authLoading}
-                    className="min-h-[40px] px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <LogOut className="w-3.5 h-3.5" />
-                    <span>Keluar</span>
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleGoogleLogin}
-                  disabled={authLoading}
-                  className="min-h-[42px] px-4 py-2 rounded-xl bg-white text-slate-950 text-xs font-bold hover:bg-slate-100 transition-colors flex items-center justify-center gap-2 self-start sm:self-auto cursor-pointer"
-                >
-                  <LogIn className="w-4 h-4" />
-                  <span>{authLoading ? 'Memproses...' : 'Login Google'}</span>
-                </button>
-              )}
+            <div>
+              <h3 className="text-base sm:text-lg font-extrabold text-white">
+                Upload Foto Tim Peserta
+              </h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Kompres otomatis di browser ke WebP (maks. lebar 1280px, kualitas 0.7, maks. 2 MB) dan tersimpan di penyimpanan lokal aplikasi.
+              </p>
             </div>
-
-            {!currentUser && (
-              <div className="p-3.5 rounded-xl bg-amber-500/15 border border-amber-400/30 text-xs text-amber-100 font-medium">
-                Login dulu untuk mengupload foto tim ke Cloudinary dan melihat atau menghapus foto di koleksi Firestore.
-              </div>
-            )}
 
             <form
               onSubmit={handleUploadSubmit}
@@ -1084,11 +979,11 @@ export default function TeamPhotosSection({ isAdmin }: TeamPhotosSectionProps) {
             >
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label htmlFor="cloudinary-sport" className="block text-xs font-semibold text-slate-300 mb-1.5">
+                  <label htmlFor="team-photo-sport" className="block text-xs font-semibold text-slate-300 mb-1.5">
                     Cabang Olahraga
                   </label>
                   <select
-                    id="cloudinary-sport"
+                    id="team-photo-sport"
                     value={formSport}
                     onChange={(e) => {
                       const nextSport = e.target.value as SportKey;
@@ -1108,11 +1003,11 @@ export default function TeamPhotosSection({ isAdmin }: TeamPhotosSectionProps) {
                 </div>
 
                 <div>
-                  <label htmlFor="cloudinary-gender" className="block text-xs font-semibold text-slate-300 mb-1.5">
+                  <label htmlFor="team-photo-gender" className="block text-xs font-semibold text-slate-300 mb-1.5">
                     Kategori Putra / Putri
                   </label>
                   <select
-                    id="cloudinary-gender"
+                    id="team-photo-gender"
                     value={formGender}
                     onChange={(e) => setFormGender(e.target.value as GenderKey)}
                     className="w-full min-h-[42px] px-3 py-2 text-xs sm:text-sm rounded-xl glass-input bg-[#0a0f24] text-white border border-white/15"
@@ -1127,11 +1022,11 @@ export default function TeamPhotosSection({ isAdmin }: TeamPhotosSectionProps) {
                 </div>
 
                 <div>
-                  <label htmlFor="cloudinary-rw" className="block text-xs font-semibold text-slate-300 mb-1.5">
+                  <label htmlFor="team-photo-rw" className="block text-xs font-semibold text-slate-300 mb-1.5">
                     Kontingen RW
                   </label>
                   <select
-                    id="cloudinary-rw"
+                    id="team-photo-rw"
                     value={formRw}
                     onChange={(e) => setFormRw(e.target.value)}
                     className="w-full min-h-[42px] px-3 py-2 text-xs sm:text-sm rounded-xl glass-input bg-[#0a0f24] text-white border border-white/15"
@@ -1147,11 +1042,11 @@ export default function TeamPhotosSection({ isAdmin }: TeamPhotosSectionProps) {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="cloudinary-file-input" className="block text-xs font-semibold text-slate-300 mb-1.5">
+                  <label htmlFor="team-photo-file-input" className="block text-xs font-semibold text-slate-300 mb-1.5">
                     Pilih Foto Tim (Maks. 5 MB)
                   </label>
                   <input
-                    id="cloudinary-file-input"
+                    id="team-photo-file-input"
                     type="file"
                     accept="image/*"
                     onChange={handleFileChange}
@@ -1160,11 +1055,11 @@ export default function TeamPhotosSection({ isAdmin }: TeamPhotosSectionProps) {
                 </div>
 
                 <div>
-                  <label htmlFor="cloudinary-keterangan" className="block text-xs font-semibold text-slate-300 mb-1.5">
+                  <label htmlFor="team-photo-keterangan" className="block text-xs font-semibold text-slate-300 mb-1.5">
                     Keterangan (Opsional)
                   </label>
                   <input
-                    id="cloudinary-keterangan"
+                    id="team-photo-keterangan"
                     type="text"
                     value={formKeterangan}
                     onChange={(e) => setFormKeterangan(e.target.value)}
@@ -1178,14 +1073,14 @@ export default function TeamPhotosSection({ isAdmin }: TeamPhotosSectionProps) {
                 <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 pt-1">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={pendingWebP.previewUrl}
-                    alt="Pratinjau foto sebelum upload"
+                    src={pendingWebP.dataUrl}
+                    alt="Pratinjau foto sebelum simpan"
                     loading="lazy"
                     width={300}
                     className="rounded-xl border border-white/15 bg-slate-900 object-cover max-w-full"
                   />
                   <div className="text-xs text-slate-300 space-y-1">
-                    <p className="font-semibold text-emerald-300">Siap Upload (WebP)</p>
+                    <p className="font-semibold text-emerald-300">Siap Disimpan (WebP)</p>
                     <p>Dimensi: {pendingWebP.width} × {pendingWebP.height} px</p>
                     <p>Ukuran terkompres: {formatUkuranFile(pendingWebP.size)}</p>
                   </div>
@@ -1222,87 +1117,58 @@ export default function TeamPhotosSection({ isAdmin }: TeamPhotosSectionProps) {
                   className="min-h-[44px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 text-xs font-bold disabled:opacity-50 cursor-pointer flex items-center gap-2"
                 >
                   <Upload className="w-4 h-4" />
-                  <span>{isUploading ? 'Mengupload...' : 'Upload Foto'}</span>
+                  <span>{isUploading ? 'Menyimpan...' : 'Simpan Foto'}</span>
                 </button>
               </div>
             </form>
 
-            {/* Daftar Foto dari Firestore foto_tim */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
+            {customTeamPhotos.length > 0 && (
+              <div className="space-y-3">
                 <h4 className="text-sm font-bold text-white">
-                  Daftar Foto Terunggah ({fotoTimList.length})
+                  Foto Tim Tersimpan ({customTeamPhotos.length})
                 </h4>
-              </div>
-
-              {listError && (
-                <p role="alert" className="text-xs text-rose-300 font-medium">
-                  {listError}
-                </p>
-              )}
-
-              {listLoading ? (
-                <p className="text-xs text-slate-400">Memuat daftar foto tim...</p>
-              ) : !currentUser ? (
-                <p className="text-xs text-slate-400">
-                  Login dulu untuk memuat daftar foto dari koleksi Firestore.
-                </p>
-              ) : fotoTimList.length === 0 ? (
-                <p className="text-xs text-slate-400">
-                  Belum ada foto tim yang diunggah ke Cloudinary.
-                </p>
-              ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {fotoTimList.map((foto) => {
-                    const isOwner = Boolean(currentUser && foto.ownerId === currentUser.uid);
-                    return (
-                      <div
-                        key={foto.id}
-                        className="rounded-2xl bg-white/[0.03] border border-white/10 overflow-hidden flex flex-col"
-                      >
-                        <div className="bg-slate-950 flex items-center justify-center overflow-hidden">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={foto.url}
-                            alt={foto.keterangan || `Foto tim ${foto.timId || foto.id}`}
-                            loading="lazy"
-                            width={300}
-                            referrerPolicy="no-referrer"
-                            className="w-full h-48 object-cover"
-                          />
+                  {customTeamPhotos.map((foto) => (
+                    <div
+                      key={foto.id}
+                      className="rounded-2xl bg-white/[0.03] border border-white/10 overflow-hidden flex flex-col"
+                    >
+                      <div className="bg-slate-950 flex items-center justify-center overflow-hidden">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={foto.imageUrl}
+                          alt={foto.caption || `Foto tim ${foto.rw}`}
+                          loading="lazy"
+                          width={300}
+                          className="w-full h-48 object-cover"
+                        />
+                      </div>
+                      <div className="p-3.5 space-y-2 flex-1 flex flex-col justify-between">
+                        <div>
+                          <p className="text-xs font-bold text-white">
+                            {foto.rw} · {foto.sport} ({getTeamPhotoGender(foto)})
+                          </p>
+                          <p className="text-xs text-slate-300 mt-1 line-clamp-2">
+                            {foto.caption}
+                          </p>
                         </div>
-                        <div className="p-3.5 space-y-1.5 flex-1 flex flex-col justify-between">
-                          <div className="space-y-1">
-                            {foto.keterangan && (
-                              <p className="text-xs font-semibold text-white line-clamp-2">
-                                {foto.keterangan}
-                              </p>
-                            )}
-                            <p className="text-[11px] text-slate-400 truncate">
-                              {foto.ownerEmail || foto.ownerId} · {foto.format.toUpperCase()} · {formatUkuranFile(foto.size)}
-                            </p>
-                          </div>
-
-                          {isOwner && (
-                            <div className="pt-2">
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteFoto(foto.id)}
-                                disabled={deletingId === foto.id}
-                                className="min-h-[36px] px-3 py-1.5 rounded-xl bg-rose-500/85 hover:bg-rose-500 text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                                <span>{deletingId === foto.id ? 'Menghapus...' : 'Hapus'}</span>
-                              </button>
-                            </div>
-                          )}
+                        <div className="pt-1">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteFoto(foto.id)}
+                            disabled={deletingId === foto.id}
+                            className="min-h-[36px] px-3 py-1.5 rounded-xl bg-rose-500/85 hover:bg-rose-500 text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>{deletingId === foto.id ? 'Menghapus...' : 'Hapus'}</span>
+                          </button>
                         </div>
                       </div>
-                    );
-                  })}
+                    </div>
+                  ))}
                 </div>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -1400,7 +1266,6 @@ export default function TeamPhotosSection({ isAdmin }: TeamPhotosSectionProps) {
           </div>
         </div>
       )}
-
     </section>
   );
 }

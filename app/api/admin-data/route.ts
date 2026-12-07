@@ -5,17 +5,6 @@ import path from 'path';
 import type { MatchItem, TeamPhotoItem } from '@/data/pordusData';
 import type { MatchResultPayload } from '@/components/MatchResultForm';
 import seedDataJson from '@/data/admin-data-seed.json';
-import { compareMatchesByDateTime } from '@/lib/matchDateTime';
-import {
-  FirestoreAlreadyExistsError,
-  FirestoreNotFoundError,
-  FirestorePermissionError,
-  FirestoreQuotaError,
-  firestoreDeleteDocument,
-  firestoreQueryCollection,
-  firestoreUpsertDocument,
-  isFirestoreReadQuotaBackedOff,
-} from '@/lib/firestoreRest';
 
 export interface MatchesAdminDataset {
   version: number;
@@ -28,15 +17,12 @@ export interface MatchesAdminDataset {
 
 const TMP_ADMIN_DATA_PATH = path.join(os.tmpdir(), 'pordus2-matches-data.json');
 const REPO_SEED_PATH = path.join(process.cwd(), 'data', 'admin-data-seed.json');
-const FIRESTORE_CACHE_TTL_MS = 5 * 60 * 1000;
+const MAX_IMAGE_DATA_LENGTH = 2 * 1024 * 1024 * 1.4; // ~2MB binary encoded as base64
 
-export type DatasetSource = 'firestore' | 'fallback';
+export type DatasetSource = 'local' | 'fallback';
 
 interface AdminDataGlobalState {
   memoryDataset: MatchesAdminDataset | null;
-  lastAuthoritativeSource: DatasetSource;
-  lastFirestoreSyncAt: number;
-  mutationSeq: number;
   writeQueue: Promise<void>;
 }
 
@@ -48,9 +34,6 @@ function getAdminState(): AdminDataGlobalState {
   if (!globalForAdminData.__pordusAdminDataState) {
     globalForAdminData.__pordusAdminDataState = {
       memoryDataset: null,
-      lastAuthoritativeSource: 'fallback',
-      lastFirestoreSyncAt: 0,
-      mutationSeq: 0,
       writeQueue: Promise.resolve(),
     };
   }
@@ -222,8 +205,51 @@ function sanitizeResultPayload(raw: unknown): MatchResultPayload | null {
   };
 }
 
-function sanitizeTeamPhotoItem(): TeamPhotoItem | null {
-  return null;
+function sanitizeTeamPhotoItem(raw: unknown): TeamPhotoItem | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const id = sanitizeId(obj.id);
+  const imageUrl = typeof obj.imageUrl === 'string' ? obj.imageUrl.trim() : '';
+  if (!id || !imageUrl) return null;
+
+  const isAllowedUrl =
+    imageUrl.startsWith('/') ||
+    /^data:image\/(webp|jpeg|jpg|png);base64,/i.test(imageUrl);
+  if (!isAllowedUrl || imageUrl.length > MAX_IMAGE_DATA_LENGTH) {
+    return null;
+  }
+
+  const allowedSports: TeamPhotoItem['sport'][] = [
+    'Bulu Tangkis',
+    'Bola Voli',
+    'Tenis Meja',
+    'Futsal Anak',
+  ];
+  const sport = allowedSports.includes(obj.sport as TeamPhotoItem['sport'])
+    ? (obj.sport as TeamPhotoItem['sport'])
+    : 'Bulu Tangkis';
+
+  return {
+    id,
+    sport,
+    category: String(obj.category || 'Putra').trim().slice(0, 64) || 'Putra',
+    rw: String(obj.rw || 'RW 015').trim().slice(0, 40) || 'RW 015',
+    teamName:
+      String(obj.teamName || 'Dusun II Wanajaya').trim().slice(0, 100) ||
+      'Dusun II Wanajaya',
+    caption: String(obj.caption || '').trim().slice(0, 500),
+    imageUrl,
+    ...(typeof obj.size === 'number' && Number.isFinite(obj.size)
+      ? { size: obj.size }
+      : {}),
+    ...(typeof obj.createdAt === 'number' && Number.isFinite(obj.createdAt)
+      ? { createdAt: obj.createdAt }
+      : {}),
+    ...(typeof obj.rosterNote === 'string' && obj.rosterNote.trim()
+      ? { rosterNote: obj.rosterNote.trim().slice(0, 120) }
+      : {}),
+    isCustom: true,
+  };
 }
 
 function normalizeDataset(raw: unknown): MatchesAdminDataset {
@@ -265,7 +291,7 @@ function normalizeDataset(raw: unknown): MatchesAdminDataset {
 
   const teamPhotos = Array.isArray(obj.teamPhotos)
     ? obj.teamPhotos
-        .map(() => sanitizeTeamPhotoItem())
+        .map(sanitizeTeamPhotoItem)
         .filter((p): p is TeamPhotoItem => p !== null)
     : [];
 
@@ -290,14 +316,14 @@ function scoreDatasetFreshness(ds: MatchesAdminDataset): number {
   );
 }
 
-async function readLocalFallbackDataset(): Promise<MatchesAdminDataset> {
+async function readLocalDataset(): Promise<MatchesAdminDataset> {
   const candidates: MatchesAdminDataset[] = [normalizeDataset(seedDataJson)];
   for (const filePath of [TMP_ADMIN_DATA_PATH, REPO_SEED_PATH]) {
     try {
       const raw = await fs.readFile(filePath, 'utf-8');
       candidates.push(normalizeDataset(JSON.parse(raw)));
     } catch {
-      // Try next fallback
+      // Try next source
     }
   }
   candidates.sort((a, b) => scoreDatasetFreshness(b) - scoreDatasetFreshness(a));
@@ -318,7 +344,7 @@ async function writeFileAtomic(filePath: string, content: string): Promise<void>
   }
 }
 
-async function writeLocalFallbackDataset(dataset: MatchesAdminDataset): Promise<void> {
+async function writeLocalDataset(dataset: MatchesAdminDataset): Promise<void> {
   const serialized = JSON.stringify(dataset, null, 2);
   await Promise.allSettled([
     writeFileAtomic(TMP_ADMIN_DATA_PATH, serialized),
@@ -326,199 +352,20 @@ async function writeLocalFallbackDataset(dataset: MatchesAdminDataset): Promise<
   ]);
 }
 
-async function loadFromFirestore(): Promise<MatchesAdminDataset> {
-  const [matchDocs, resultDocs] = await Promise.all([
-    firestoreQueryCollection('custom_matches', 500),
-    firestoreQueryCollection('match_results', 500),
-  ]);
-
-  const customMatches: MatchItem[] = [];
-  const defaultMatchOverrides: Record<string, MatchItem> = {};
-  const resultOverrides: Record<string, MatchResultPayload> = {};
-  const teamPhotos: TeamPhotoItem[] = [];
-
-  for (const doc of matchDocs) {
-    const sanitized = sanitizeMatchItem({ ...doc.data, id: doc.data.id || doc.id });
-    if (!sanitized) continue;
-    if (sanitized.isCustom === false) {
-      defaultMatchOverrides[sanitized.id] = { ...sanitized, isCustom: false };
-    } else {
-      customMatches.push({ ...sanitized, isCustom: true });
-    }
-  }
-
-  for (const doc of resultDocs) {
-    const cleanId = sanitizeId(doc.data.matchId || doc.id);
-    const sanitized = sanitizeResultPayload(doc.data);
-    if (cleanId && sanitized) {
-      resultOverrides[cleanId] = sanitized;
-    }
-  }
-
-  customMatches.sort(
-    (a, b) => compareMatchesByDateTime(a, b) || a.id.localeCompare(b.id)
-  );
-
-  return {
-    version: 1,
-    updatedAt: new Date().toISOString(),
-    customMatches,
-    defaultMatchOverrides,
-    resultOverrides,
-    teamPhotos,
-  };
-}
-
 async function getDataset(
   forceRefresh = false
 ): Promise<{ dataset: MatchesAdminDataset; source: DatasetSource }> {
   const state = getAdminState();
-  const now = Date.now();
-  if (
-    state.memoryDataset &&
-    ((!forceRefresh && now - state.lastFirestoreSyncAt < FIRESTORE_CACHE_TTL_MS) ||
-      isFirestoreReadQuotaBackedOff())
-  ) {
+  if (state.memoryDataset && !forceRefresh) {
     return {
       dataset: state.memoryDataset,
-      source: state.lastAuthoritativeSource,
+      source: 'local',
     };
   }
 
-  if (isFirestoreReadQuotaBackedOff()) {
-    const fallback = await readLocalFallbackDataset();
-    state.memoryDataset = fallback;
-    state.lastAuthoritativeSource = 'fallback';
-    state.lastFirestoreSyncAt = now;
-    return { dataset: fallback, source: 'fallback' };
-  }
-
-  const startSeq = state.mutationSeq;
-  try {
-    const fresh = await loadFromFirestore();
-    if (state.mutationSeq !== startSeq && state.memoryDataset) {
-      return {
-        dataset: state.memoryDataset,
-        source: state.lastAuthoritativeSource,
-      };
-    }
-    state.memoryDataset = fresh;
-    state.lastAuthoritativeSource = 'firestore';
-    state.lastFirestoreSyncAt = now;
-    await writeLocalFallbackDataset(fresh);
-    return { dataset: fresh, source: 'firestore' };
-  } catch (err) {
-    if (!(err instanceof FirestoreQuotaError)) {
-      console.warn('Firestore read fallback triggered for admin-data:', err);
-    }
-    if (state.memoryDataset) {
-      state.lastFirestoreSyncAt = now;
-      return {
-        dataset: state.memoryDataset,
-        source: state.lastAuthoritativeSource,
-      };
-    }
-    const fallback = await readLocalFallbackDataset();
-    state.memoryDataset = fallback;
-    state.lastAuthoritativeSource = 'fallback';
-    state.lastFirestoreSyncAt = now;
-    return { dataset: fallback, source: 'fallback' };
-  }
-}
-
-async function persistMatchToFirestore(
-  match: MatchItem,
-  preferCreate = false
-): Promise<void> {
-  const updatePayload: Record<string, unknown> = {
-    sport: match.sport,
-    category: match.category,
-    round: match.round,
-    teamA: match.teamA,
-    teamB: match.teamB,
-    date: match.date,
-    time: match.time,
-    venue: match.venue,
-    status: match.status,
-    ...(match.winner ? { winner: match.winner } : {}),
-    ...(match.sets ? { sets: match.sets } : {}),
-    ...(match.badmintonDoubles ? { badmintonDoubles: match.badmintonDoubles } : {}),
-    ...(match.tableTennisMatches
-      ? { tableTennisMatches: match.tableTennisMatches }
-      : {}),
-    ...(match.futsalGoalScorers ? { futsalGoalScorers: match.futsalGoalScorers } : {}),
-  };
-
-  const fullPayload = {
-    id: match.id,
-    ...updatePayload,
-    isCustom: Boolean(match.isCustom),
-  };
-
-  if (preferCreate) {
-    try {
-      await firestoreUpsertDocument('custom_matches', match.id, fullPayload, {
-        timestampFields: ['updatedAt'],
-        mustNotExist: true,
-      });
-      return;
-    } catch (err) {
-      if (
-        !(err instanceof FirestoreAlreadyExistsError) &&
-        !(err instanceof FirestorePermissionError)
-      ) {
-        throw err;
-      }
-      await firestoreUpsertDocument('custom_matches', match.id, fullPayload, {
-        timestampFields: ['updatedAt'],
-      });
-      return;
-    }
-  }
-
-  try {
-    await firestoreUpsertDocument('custom_matches', match.id, fullPayload, {
-      timestampFields: ['updatedAt'],
-    });
-  } catch (err) {
-    if (
-      !(err instanceof FirestoreNotFoundError) &&
-      !(err instanceof FirestorePermissionError)
-    ) {
-      throw err;
-    }
-    await firestoreUpsertDocument('custom_matches', match.id, fullPayload, {
-      timestampFields: ['updatedAt'],
-      mustNotExist: true,
-    });
-  }
-}
-
-async function persistResultToFirestore(
-  matchId: string,
-  result: MatchResultPayload
-): Promise<void> {
-  const payload: Record<string, unknown> = {
-    matchId,
-    status: result.status,
-    scoreA: result.scoreA,
-    scoreB: result.scoreB,
-    ...(result.winner ? { winner: result.winner } : {}),
-    ...(result.sets ? { sets: result.sets } : {}),
-    ...(result.badmintonDoubles
-      ? { badmintonDoubles: result.badmintonDoubles }
-      : {}),
-    ...(result.tableTennisMatches
-      ? { tableTennisMatches: result.tableTennisMatches }
-      : {}),
-    ...(result.futsalGoalScorers
-      ? { futsalGoalScorers: result.futsalGoalScorers }
-      : {}),
-  };
-
-  await firestoreUpsertDocument('match_results', matchId, payload, {
-    timestampFields: ['updatedAt'],
-  });
+  const local = await readLocalDataset();
+  state.memoryDataset = local;
+  return { dataset: local, source: 'local' };
 }
 
 type AdminMutationBody =
@@ -563,214 +410,216 @@ export async function POST(req: NextRequest) {
 
   return withAdminWriteLock(async () => {
     const state = getAdminState();
-    const shouldRefreshBeforeWrite =
-      !isFirestoreReadQuotaBackedOff() &&
-      (!state.memoryDataset || Date.now() - state.lastFirestoreSyncAt > 10000);
-    const { dataset: current } = await getDataset(shouldRefreshBeforeWrite);
+    const { dataset: current } = await getDataset(false);
     let next: MatchesAdminDataset = current;
 
-    try {
-      switch (body.action) {
-        case 'saveCustomMatch': {
-          const sanitized = sanitizeMatchItem({ ...body.match, isCustom: true });
-          if (!sanitized) {
-            return NextResponse.json(
-              { error: 'Data jadwal tidak valid.' },
-              { status: 400 }
-            );
-          }
-          await persistMatchToFirestore(sanitized, true);
-          const filtered = current.customMatches.filter((m) => m.id !== sanitized.id);
-          next = {
-            ...current,
-            updatedAt: new Date().toISOString(),
-            customMatches: [...filtered, sanitized],
-          };
-          break;
-        }
-
-        case 'updateMatchSchedule': {
-          const sanitized = sanitizeMatchItem(body.match);
-          if (!sanitized) {
-            return NextResponse.json(
-              { error: 'Data pembaruan jadwal tidak valid.' },
-              { status: 400 }
-            );
-          }
-          await persistMatchToFirestore(sanitized);
-
-          let nextCustomMatches = current.customMatches;
-          const nextDefaultOverrides = { ...current.defaultMatchOverrides };
-
-          if (sanitized.isCustom) {
-            const exists = current.customMatches.some((m) => m.id === sanitized.id);
-            nextCustomMatches = exists
-              ? current.customMatches.map((m) => (m.id === sanitized.id ? sanitized : m))
-              : [...current.customMatches, sanitized];
-          } else {
-            nextDefaultOverrides[sanitized.id] = { ...sanitized, isCustom: false };
-          }
-
-          const nextResultOverrides = { ...current.resultOverrides };
-          if (nextResultOverrides[sanitized.id]) {
-            const existingRes = nextResultOverrides[sanitized.id];
-            const validWinner =
-              existingRes.winner === sanitized.teamA.rw ||
-              existingRes.winner === sanitized.teamB.rw
-                ? existingRes.winner
-                : undefined;
-            let syncedBadminton =
-              sanitized.sport === 'Bulu Tangkis' ? existingRes.badmintonDoubles : undefined;
-            if (
-              sanitized.sport === 'Bulu Tangkis' &&
-              Array.isArray(sanitized.badmintonDoubles) &&
-              Array.isArray(existingRes.badmintonDoubles)
-            ) {
-              syncedBadminton = existingRes.badmintonDoubles.map((partaiRes) => {
-                const schedPartai = sanitized.badmintonDoubles?.find(
-                  (p) => p.partai === partaiRes.partai
-                );
-                return {
-                  ...partaiRes,
-                  pairA: schedPartai?.pairA ?? partaiRes.pairA ?? '',
-                  pairB: schedPartai?.pairB ?? partaiRes.pairB ?? '',
-                };
-              });
-            }
-            const syncedResult: MatchResultPayload = {
-              status: sanitized.status,
-              scoreA: existingRes.scoreA,
-              scoreB: existingRes.scoreB,
-              ...(validWinner ? { winner: validWinner } : {}),
-              ...(sanitized.sport === 'Bola Voli' && existingRes.sets
-                ? { sets: existingRes.sets }
-                : {}),
-              ...(sanitized.sport === 'Bulu Tangkis' && syncedBadminton
-                ? { badmintonDoubles: syncedBadminton }
-                : {}),
-              ...(sanitized.sport === 'Tenis Meja' && existingRes.tableTennisMatches
-                ? { tableTennisMatches: existingRes.tableTennisMatches }
-                : {}),
-              ...(sanitized.sport === 'Futsal Anak' && existingRes.futsalGoalScorers
-                ? { futsalGoalScorers: existingRes.futsalGoalScorers }
-                : {}),
-            };
-            await persistResultToFirestore(sanitized.id, syncedResult);
-            nextResultOverrides[sanitized.id] = syncedResult;
-          }
-
-          next = {
-            ...current,
-            updatedAt: new Date().toISOString(),
-            customMatches: nextCustomMatches,
-            defaultMatchOverrides: nextDefaultOverrides,
-            resultOverrides: nextResultOverrides,
-          };
-          break;
-        }
-
-        case 'removeCustomMatch': {
-          const cleanId = sanitizeId(body.matchId);
-          if (!cleanId) {
-            return NextResponse.json(
-              { error: 'ID jadwal tidak valid.' },
-              { status: 400 }
-            );
-          }
-          await Promise.all([
-            firestoreDeleteDocument('custom_matches', cleanId),
-            firestoreDeleteDocument('match_results', cleanId),
-          ]);
-          const nextResultOverrides = { ...current.resultOverrides };
-          delete nextResultOverrides[cleanId];
-          next = {
-            ...current,
-            updatedAt: new Date().toISOString(),
-            customMatches: current.customMatches.filter((m) => m.id !== cleanId),
-            resultOverrides: nextResultOverrides,
-          };
-          break;
-        }
-
-        case 'saveMatchResult': {
-          const cleanId = sanitizeId(body.matchId);
-          const sanitizedResult = sanitizeResultPayload(body.result);
-          if (!cleanId || !sanitizedResult) {
-            return NextResponse.json(
-              { error: 'Data hasil pertandingan tidak valid.' },
-              { status: 400 }
-            );
-          }
-          await persistResultToFirestore(cleanId, sanitizedResult);
-          next = {
-            ...current,
-            updatedAt: new Date().toISOString(),
-            resultOverrides: {
-              ...current.resultOverrides,
-              [cleanId]: sanitizedResult,
-            },
-          };
-          break;
-        }
-
-        case 'removeMatchResult': {
-          const cleanId = sanitizeId(body.matchId);
-          if (!cleanId) {
-            return NextResponse.json(
-              { error: 'ID pertandingan tidak valid.' },
-              { status: 400 }
-            );
-          }
-          await firestoreDeleteDocument('match_results', cleanId);
-          const nextResults = { ...current.resultOverrides };
-          delete nextResults[cleanId];
-          next = {
-            ...current,
-            updatedAt: new Date().toISOString(),
-            resultOverrides: nextResults,
-          };
-          break;
-        }
-
-        case 'saveTeamPhoto':
-        case 'removeTeamPhoto': {
+    switch (body.action) {
+      case 'saveCustomMatch': {
+        const sanitized = sanitizeMatchItem({ ...body.match, isCustom: true });
+        if (!sanitized) {
           return NextResponse.json(
-            {
-              error:
-                'Upload dan hapus foto tim sekarang langsung menggunakan Cloudinary dan koleksi Firestore foto_tim.',
-            },
-            { status: 410 }
-          );
-        }
-
-        default:
-          return NextResponse.json(
-            { error: 'Aksi tidak dikenal.' },
+            { error: 'Data jadwal tidak valid.' },
             { status: 400 }
           );
+        }
+        const filtered = current.customMatches.filter((m) => m.id !== sanitized.id);
+        next = {
+          ...current,
+          updatedAt: new Date().toISOString(),
+          customMatches: [...filtered, sanitized],
+        };
+        break;
       }
-    } catch (err) {
-      console.error('Failed to persist admin-data mutation to Firestore:', err);
-      return NextResponse.json(
-        {
-          error:
-            err instanceof Error
-              ? `Gagal menyimpan ke database: ${err.message}`
-              : 'Gagal menyimpan data ke database.',
-        },
-        { status: 500 }
-      );
+
+      case 'updateMatchSchedule': {
+        const sanitized = sanitizeMatchItem(body.match);
+        if (!sanitized) {
+          return NextResponse.json(
+            { error: 'Data pembaruan jadwal tidak valid.' },
+            { status: 400 }
+          );
+        }
+
+        let nextCustomMatches = current.customMatches;
+        const nextDefaultOverrides = { ...current.defaultMatchOverrides };
+
+        if (sanitized.isCustom) {
+          const exists = current.customMatches.some((m) => m.id === sanitized.id);
+          nextCustomMatches = exists
+            ? current.customMatches.map((m) => (m.id === sanitized.id ? sanitized : m))
+            : [...current.customMatches, sanitized];
+        } else {
+          nextDefaultOverrides[sanitized.id] = { ...sanitized, isCustom: false };
+        }
+
+        const nextResultOverrides = { ...current.resultOverrides };
+        if (nextResultOverrides[sanitized.id]) {
+          const existingRes = nextResultOverrides[sanitized.id];
+          const validWinner =
+            existingRes.winner === sanitized.teamA.rw ||
+            existingRes.winner === sanitized.teamB.rw
+              ? existingRes.winner
+              : undefined;
+          let syncedBadminton =
+            sanitized.sport === 'Bulu Tangkis' ? existingRes.badmintonDoubles : undefined;
+          if (
+            sanitized.sport === 'Bulu Tangkis' &&
+            Array.isArray(sanitized.badmintonDoubles) &&
+            Array.isArray(existingRes.badmintonDoubles)
+          ) {
+            syncedBadminton = existingRes.badmintonDoubles.map((partaiRes) => {
+              const schedPartai = sanitized.badmintonDoubles?.find(
+                (p) => p.partai === partaiRes.partai
+              );
+              return {
+                ...partaiRes,
+                pairA: schedPartai?.pairA ?? partaiRes.pairA ?? '',
+                pairB: schedPartai?.pairB ?? partaiRes.pairB ?? '',
+              };
+            });
+          }
+          const syncedResult: MatchResultPayload = {
+            status: sanitized.status,
+            scoreA: existingRes.scoreA,
+            scoreB: existingRes.scoreB,
+            ...(validWinner ? { winner: validWinner } : {}),
+            ...(sanitized.sport === 'Bola Voli' && existingRes.sets
+              ? { sets: existingRes.sets }
+              : {}),
+            ...(sanitized.sport === 'Bulu Tangkis' && syncedBadminton
+              ? { badmintonDoubles: syncedBadminton }
+              : {}),
+            ...(sanitized.sport === 'Tenis Meja' && existingRes.tableTennisMatches
+              ? { tableTennisMatches: existingRes.tableTennisMatches }
+              : {}),
+            ...(sanitized.sport === 'Futsal Anak' && existingRes.futsalGoalScorers
+              ? { futsalGoalScorers: existingRes.futsalGoalScorers }
+              : {}),
+          };
+          nextResultOverrides[sanitized.id] = syncedResult;
+        }
+
+        next = {
+          ...current,
+          updatedAt: new Date().toISOString(),
+          customMatches: nextCustomMatches,
+          defaultMatchOverrides: nextDefaultOverrides,
+          resultOverrides: nextResultOverrides,
+        };
+        break;
+      }
+
+      case 'removeCustomMatch': {
+        const cleanId = sanitizeId(body.matchId);
+        if (!cleanId) {
+          return NextResponse.json(
+            { error: 'ID jadwal tidak valid.' },
+            { status: 400 }
+          );
+        }
+        const nextResultOverrides = { ...current.resultOverrides };
+        delete nextResultOverrides[cleanId];
+        next = {
+          ...current,
+          updatedAt: new Date().toISOString(),
+          customMatches: current.customMatches.filter((m) => m.id !== cleanId),
+          resultOverrides: nextResultOverrides,
+        };
+        break;
+      }
+
+      case 'saveMatchResult': {
+        const cleanId = sanitizeId(body.matchId);
+        const sanitizedResult = sanitizeResultPayload(body.result);
+        if (!cleanId || !sanitizedResult) {
+          return NextResponse.json(
+            { error: 'Data hasil pertandingan tidak valid.' },
+            { status: 400 }
+          );
+        }
+        next = {
+          ...current,
+          updatedAt: new Date().toISOString(),
+          resultOverrides: {
+            ...current.resultOverrides,
+            [cleanId]: sanitizedResult,
+          },
+        };
+        break;
+      }
+
+      case 'removeMatchResult': {
+        const cleanId = sanitizeId(body.matchId);
+        if (!cleanId) {
+          return NextResponse.json(
+            { error: 'ID pertandingan tidak valid.' },
+            { status: 400 }
+          );
+        }
+        const nextResults = { ...current.resultOverrides };
+        delete nextResults[cleanId];
+        next = {
+          ...current,
+          updatedAt: new Date().toISOString(),
+          resultOverrides: nextResults,
+        };
+        break;
+      }
+
+      case 'saveTeamPhoto': {
+        const sanitizedPhoto = sanitizeTeamPhotoItem(body.photo);
+        if (!sanitizedPhoto) {
+          return NextResponse.json(
+            { error: 'Data foto tim tidak valid atau melebihi batas ukuran 2 MB.' },
+            { status: 400 }
+          );
+        }
+        next = {
+          ...current,
+          updatedAt: new Date().toISOString(),
+          teamPhotos: [
+            sanitizedPhoto,
+            ...current.teamPhotos.filter((p) => p.id !== sanitizedPhoto.id),
+          ],
+        };
+        break;
+      }
+
+      case 'removeTeamPhoto': {
+        const cleanId = sanitizeId(body.photoId);
+        if (!cleanId) {
+          return NextResponse.json(
+            { error: 'ID foto tim tidak valid.' },
+            { status: 400 }
+          );
+        }
+        const prefixedId = cleanId.startsWith('teamphoto-')
+          ? cleanId
+          : `teamphoto-${cleanId}`;
+        next = {
+          ...current,
+          updatedAt: new Date().toISOString(),
+          teamPhotos: current.teamPhotos.filter(
+            (p) => p.id !== cleanId && p.id !== prefixedId
+          ),
+        };
+        break;
+      }
+
+      default:
+        return NextResponse.json(
+          { error: 'Aksi tidak dikenal.' },
+          { status: 400 }
+        );
     }
 
-    state.mutationSeq += 1;
     state.memoryDataset = next;
-    state.lastFirestoreSyncAt = Date.now();
-    await writeLocalFallbackDataset(next);
+    await writeLocalDataset(next);
 
     return NextResponse.json({
       ok: true,
       dataset: next,
-      source: state.lastAuthoritativeSource,
+      source: 'local',
     });
   });
 }
