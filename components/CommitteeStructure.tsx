@@ -126,7 +126,7 @@ export default function CommitteeStructure() {
             <div className="lg:hidden w-px h-5 bg-gradient-to-b from-cyan-400/50 to-emerald-400/30 my-1" aria-hidden="true" />
 
             {/* Tier 2: Sekretaris, Bendahara, Humas, Sie Pertandingan */}
-            <div className="w-full grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+            <div className="glass-grid glass-grid-2-4">
               {COMMITTEE_MEMBERS.map((member) => (
                 <article
                   key={member.id}

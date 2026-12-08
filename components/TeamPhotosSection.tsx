@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Maximize2,
+  Pencil,
   Shield,
   Trophy,
   Users,
@@ -53,8 +54,14 @@ const FALLBACK_SPORT_IMAGES: Record<string, string[]> = {
     '/assets/aistudio/RW_030_d33f2377.jpg',
   ],
   'Bola Voli::Putra': [
-    '/images/team_volleyball_rw016_1796223888634.jpg',
-    '/images/volleyball_action_pordus_1792865214031.jpg',
+    '/assets/aistudio/RW_013_0a215a49.jpg',
+    '/assets/aistudio/RW_015_2027e3bd.jpg',
+    '/assets/aistudio/RW_016_voli_putra.jpg',
+    '/assets/aistudio/RW_017_86ddba4f.jpg',
+    '/assets/aistudio/RW_021_a1cfc1db.jpg',
+    '/assets/aistudio/RW_022_85aba868.jpg',
+    '/assets/aistudio/RW_025_884c7c6f',
+    '/assets/aistudio/RW_030_0f560761.jpg',
   ],
   'Bola Voli::Putri': [
     '/assets/aistudio/RW_013_bcbc6be7.jpg',
@@ -74,8 +81,10 @@ const FALLBACK_SPORT_IMAGES: Record<string, string[]> = {
     '/assets/aistudio/RW_030_e5c42606.jpg',
   ],
   'Futsal Anak::Putra': [
-    '/images/team_futsal_rw021_1796223890773.jpg',
-    '/images/futsal_anak_pordus_1794727648397.jpg',
+    '/assets/aistudio/RW_017_cd766357.jpg',
+    '/assets/aistudio/RW_021_a22493c4.jpg',
+    '/assets/aistudio/RW_022_b6c4a70c.jpg',
+    '/assets/aistudio/RW_025_c26b63ae.jpg',
   ],
 };
 
@@ -270,7 +279,9 @@ function ThreadsSportCarouselRow({
   summary,
   photos,
   isLast,
+  isAdmin,
   onSelectPhoto,
+  onEditTeamPhoto,
 }: {
   sport: SportKey;
   gender: GenderKey;
@@ -278,7 +289,9 @@ function ThreadsSportCarouselRow({
   summary: string;
   photos: TeamPhotoItem[];
   isLast: boolean;
+  isAdmin?: boolean;
   onSelectPhoto: (photo: TeamPhotoItem) => void;
+  onEditTeamPhoto?: (target: { sport: SportKey; gender: GenderKey; rw: string }) => void;
 }) {
   const trackRef = useRef<HTMLDivElement | null>(null);
   const isPutri = gender === 'Putri';
@@ -414,6 +427,24 @@ function ThreadsSportCarouselRow({
                         </span>
                       </div>
                     </button>
+                    {isAdmin && onEditTeamPhoto && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onEditTeamPhoto({
+                            sport: item.sport,
+                            gender: itemGender,
+                            rw: item.rw,
+                          });
+                        }}
+                        aria-label={`Edit foto tim ${item.rw} ${item.sport} ${itemGender}`}
+                        className="absolute top-2.5 left-2.5 z-10 min-h-[34px] px-2.5 py-1.5 rounded-xl bg-black/65 hover:bg-cyan-500/85 border border-white/25 text-[11px] font-bold text-white backdrop-blur-md transition-colors flex items-center gap-1 cursor-pointer"
+                      >
+                        <Pencil className="w-3 h-3" />
+                        <span>Edit</span>
+                      </button>
+                    )}
                   </div>
 
                   {/* Clean unboxed Threads-style caption & RW metadata */}
@@ -448,7 +479,13 @@ function ThreadsSportCarouselRow({
   );
 }
 
-export default function TeamPhotosSection() {
+export default function TeamPhotosSection({
+  isAdmin = false,
+  onEditTeamPhoto,
+}: {
+  isAdmin?: boolean;
+  onEditTeamPhoto?: (target: { sport: SportKey; gender: GenderKey; rw: string }) => void;
+}) {
   const { customMatches, defaultMatchOverrides, customTeamPhotos } = useAdminData();
   const [sportFilter, setSportFilter] = useState<SportFilter>('Semua');
   const [genderFilter, setGenderFilter] = useState<GenderFilter>('Semua');
@@ -709,7 +746,9 @@ export default function TeamPhotosSection() {
                   summary={group.summary}
                   photos={group.photos}
                   isLast={idx === groupedThreads.length - 1}
+                  isAdmin={isAdmin}
                   onSelectPhoto={setLightboxPhoto}
+                  onEditTeamPhoto={onEditTeamPhoto}
                 />
               ))}
             </div>

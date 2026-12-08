@@ -14,6 +14,7 @@ import CommitteeStructure from '@/components/CommitteeStructure';
 import SponsorSection from '@/components/SponsorSection';
 import Footer from '@/components/Footer';
 import AdminLoginModal from '@/components/AdminLoginModal';
+import TeamPhotoEditModal, { TeamPhotoEditTarget } from '@/components/TeamPhotoEditModal';
 import MobileBottomNav from '@/components/MobileBottomNav';
 import AdminDataProvider from '@/components/AdminDataProvider';
 import { useAdminAuth } from '@/lib/adminAuth';
@@ -23,6 +24,8 @@ function HomePageContent() {
   const [loginModalOpen, setLoginModalOpen] = useState(false);
   const [pendingAdminAction, setPendingAdminAction] = useState<AdminMenuAction | null>(null);
   const [adminPanel, setAdminPanel] = useState<'none' | 'jadwal' | 'edit-jadwal' | 'hasil'>('none');
+  const [photoEditModalOpen, setPhotoEditModalOpen] = useState(false);
+  const [photoEditTarget, setPhotoEditTarget] = useState<TeamPhotoEditTarget | null>(null);
   const { isAdmin, login, logout } = useAdminAuth();
 
   const scrollToSection = (sectionId: string) => {
@@ -54,7 +57,15 @@ function HomePageContent() {
     } else if (action === 'hasil') {
       setAdminPanel('hasil');
       scrollToHubTab('hasil');
+    } else if (action === 'foto-tim') {
+      setPhotoEditTarget(null);
+      setPhotoEditModalOpen(true);
     }
+  };
+
+  const handleOpenTeamPhotoEdit = (target: TeamPhotoEditTarget) => {
+    setPhotoEditTarget(target);
+    setPhotoEditModalOpen(true);
   };
 
   const handleLoginSuccess = () => {
@@ -66,6 +77,7 @@ function HomePageContent() {
 
   const handleLogoutAdmin = () => {
     setAdminPanel('none');
+    setPhotoEditModalOpen(false);
     logout();
   };
 
@@ -76,7 +88,9 @@ function HomePageContent() {
         ? 'Masuk sebagai admin untuk mengedit Jadwal Pertandingan.'
         : pendingAdminAction === 'hasil'
           ? 'Masuk sebagai admin untuk membuka Form Input Hasil Pertandingan.'
-          : 'Masuk sebagai panitia admin untuk mengelola input & edit jadwal dan hasil pertandingan.';
+          : pendingAdminAction === 'foto-tim'
+            ? 'Masuk sebagai admin untuk mengedit Foto Tim Peserta.'
+            : 'Masuk sebagai panitia admin untuk mengelola input & edit jadwal, hasil pertandingan, dan foto tim.';
 
   return (
     <div className="relative isolate min-h-screen bg-[#060a17] text-slate-100 flex flex-col pb-20 md:pb-0 selection:bg-cyan-500/30 selection:text-cyan-200">
@@ -121,7 +135,10 @@ function HomePageContent() {
         />
 
         {/* Section 2B: Foto Tim Peserta per Cabang Olahraga */}
-        <TeamPhotosSection />
+        <TeamPhotosSection
+          isAdmin={isAdmin}
+          onEditTeamPhoto={handleOpenTeamPhotoEdit}
+        />
 
         {/* Section 3: Jadwal, Hasil, & Peraturan Hub */}
         <HubSection 
@@ -172,6 +189,18 @@ function HomePageContent() {
         onSuccess={handleLoginSuccess}
         subtitle={loginModalSubtitle}
       />
+
+      {/* Admin Team Photo Edit Modal */}
+      {isAdmin && (
+        <TeamPhotoEditModal
+          isOpen={photoEditModalOpen}
+          onClose={() => {
+            setPhotoEditModalOpen(false);
+            setPhotoEditTarget(null);
+          }}
+          initialSelection={photoEditTarget}
+        />
+      )}
     </div>
   );
 }

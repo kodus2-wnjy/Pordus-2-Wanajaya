@@ -20,7 +20,7 @@ export default function VenueAndContact() {
             </p>
           </div>
 
-          <div className="mt-6 sm:mt-8 grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-5 text-sm">
+          <div className="mt-6 sm:mt-8 glass-grid glass-grid-3 text-sm">
             <div className="p-4 sm:p-5 rounded-2xl glass-subcard flex items-start gap-3.5">
               <div className="p-3 rounded-xl bg-cyan-500/15 border border-white/20 text-cyan-300 shrink-0">
                 <MapPin className="w-5 h-5" />

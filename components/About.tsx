@@ -52,7 +52,7 @@ export default function About() {
               <span className="font-bold text-white">PORDUS 2 WANAJAYA KE-IV</span> adalah ajang turnamen olahraga tahunan yang mempertemukan para atlet dan warga dari <span className="text-cyan-300 font-semibold">12 Rukun Warga (RW)</span> di lingkungan Dusun 2 Wanajaya, bertempat di <span className="text-white font-semibold">RW 017 Pesona Gading Cibitung</span> sebagai tuan rumah. Acara ini bertujuan untuk mempererat tali silaturahmi, menumbuhkan semangat sportivitas, serta mencari bibit unggul olahraga di tingkat dusun.
             </p>
             
-            <div className="mt-5 sm:mt-6 pt-5 sm:pt-6 border-t border-white/10 flex flex-col sm:flex-row flex-wrap items-start sm:items-center justify-center gap-2.5 sm:gap-6 text-xs text-slate-400">
+            <div className="mt-5 sm:mt-6 pt-5 sm:pt-6 border-t border-white/10 glass-flex-group sm:justify-center text-xs text-slate-400">
               <div className="flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-cyan-400 shrink-0" />
                 <span>Desa Wanajaya, Kecamatan Cibitung, Bekasi</span>
@@ -70,7 +70,7 @@ export default function About() {
         </div>
 
         {/* 3 Pillars Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-8">
+        <div className="glass-grid glass-grid-3">
           {pillars.map((pillar) => {
             const IconComponent = pillar.icon;
             return (

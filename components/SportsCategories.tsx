@@ -31,7 +31,7 @@ export default function SportsCategories({ onViewSchedule }: SportsCategoriesPro
         </div>
 
         {/* 4 Sports Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-7">
+        <div className="glass-grid glass-grid-4">
           {SPORTS_LIST.map((sport) => (
             <div
               key={sport.id}
@@ -150,7 +150,7 @@ export default function SportsCategories({ onViewSchedule }: SportsCategoriesPro
             </p>
 
             {/* Quick Spec list */}
-            <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div className="mt-6 glass-grid glass-grid-2 text-xs">
               <div className="p-3 rounded-xl glass-subcard">
                 <span className="text-slate-300 block font-medium">Format Pertandingan</span>
                 <span className="text-white font-semibold text-sm mt-0.5 block">{selectedSport.system}</span>

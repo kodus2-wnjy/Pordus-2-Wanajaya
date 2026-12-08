@@ -1385,7 +1385,7 @@ export default function HubSection({
               </AnimatePresence>
 
               {/* Filters Row: Cabor, Kategori Putra/Putri, RW & Tanggal Dropdowns (2x2 compact grid on mobile) */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 mb-5 sm:mb-8">
+              <div className="glass-grid glass-grid-2-4 mb-5 sm:mb-8">
                 {/* Cabor Dropdown Filter */}
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="sport-filter-select" className="text-xs text-slate-400 flex items-center gap-1.5 whitespace-nowrap">
@@ -1549,7 +1549,7 @@ export default function HubSection({
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-5">
+                      <div className="glass-grid glass-grid-2">
                         {matches.map((match) => (
                           <div
                             key={match.id}

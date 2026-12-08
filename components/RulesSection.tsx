@@ -60,7 +60,7 @@ export default function RulesSection() {
         </div>
 
         {/* Quick Requirement & Official PDF Download Callout */}
-        <div className="glass-card rounded-2xl p-4 sm:p-6 border border-emerald-500/25 mb-5 sm:mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="glass-card rounded-2xl p-4 sm:p-6 border border-emerald-500/25 mb-5 sm:mb-6 glass-flex-group sm:!flex-nowrap">
           <div className="flex items-start gap-3.5">
             <div className="p-2.5 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shrink-0">
               <FileCheck className="w-6 h-6" />
@@ -86,7 +86,7 @@ export default function RulesSection() {
         </div>
 
         {/* 3 Key Highlights Strip from the PDF */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+        <div className="glass-grid glass-grid-3 mb-6">
           <div className="glass-card rounded-2xl p-4 border border-white/10 flex items-start gap-3">
             <div className="p-2 rounded-xl bg-cyan-500/15 text-cyan-300 shrink-0">
               <Users className="w-4 h-4" />

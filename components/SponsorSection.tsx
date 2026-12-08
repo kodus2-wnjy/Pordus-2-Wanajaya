@@ -48,7 +48,7 @@ export default function SponsorSection() {
             </p>
           </div>
 
-          <div className="mt-6 sm:mt-8 grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-6">
+          <div className="mt-6 sm:mt-8 glass-grid glass-grid-3">
             {SPONSORS.map((sponsor) => (
               <div
                 key={sponsor.id}
