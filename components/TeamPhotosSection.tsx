@@ -39,16 +39,18 @@ const KNOCKOUT_ROUNDS = new Set(['Semi Final', 'Perebutan Juara 3', 'Final']);
 
 const FALLBACK_SPORT_IMAGES: Record<string, string[]> = {
   'Bulu Tangkis::Putra': [
-    '/images/team_badminton_rw015_1796223888137.jpg',
-    '/images/badminton_action_pordus_1792865214621.jpg',
-    '/images/team_badminton_rw017_1796223888679.jpg',
+    '/assets/aistudio/RW_015_d2005df4.jpg',
+    '/assets/aistudio/RW_016_7faf265a.jpg',
+    '/assets/aistudio/RW_025_fd0e858c.jpg',
   ],
   'Bulu Tangkis::Putri': [
     '/assets/aistudio/RW_013_899f40ed.jpg',
     '/assets/aistudio/RW_015_d93925da.jpg',
     '/assets/aistudio/RW_016_9624e1e4.jpg',
+    '/assets/aistudio/RW_017_d93a5f0f.jpg',
     '/assets/aistudio/RW_022_9cd65ca1.jpg',
-    '/images/team_badminton_rw017_1796223888679.jpg',
+    '/assets/aistudio/RW_025_15687350.jpg',
+    '/assets/aistudio/RW_030_d33f2377.jpg',
   ],
   'Bola Voli::Putra': [
     '/images/team_volleyball_rw016_1796223888634.jpg',
