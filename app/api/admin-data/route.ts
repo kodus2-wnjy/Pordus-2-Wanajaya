@@ -309,11 +309,28 @@ function scoreDatasetFreshness(ds: MatchesAdminDataset): number {
   const ts = Date.parse(ds.updatedAt || '') || 0;
   if (ts > 0) return ts;
   return (
+    (ds.version || 1) +
     ds.customMatches.length +
     Object.keys(ds.resultOverrides).length +
     Object.keys(ds.defaultMatchOverrides).length +
     ds.teamPhotos.length
   );
+}
+
+function compareDatasetsFreshness(a: MatchesAdminDataset, b: MatchesAdminDataset): number {
+  const tsA = Date.parse(a.updatedAt || '') || 0;
+  const tsB = Date.parse(b.updatedAt || '') || 0;
+  if (tsA !== tsB) return tsA - tsB;
+  const verA = a.version || 1;
+  const verB = b.version || 1;
+  if (verA !== verB) return verA - verB;
+  return scoreDatasetFreshness(a) - scoreDatasetFreshness(b);
+}
+
+function nextMonotonicTimestamp(prevUpdatedAt?: string): string {
+  const prevTs = Date.parse(prevUpdatedAt || '') || 0;
+  const nextTs = Math.max(Date.now(), prevTs + 1);
+  return new Date(nextTs).toISOString();
 }
 
 async function readLocalDataset(): Promise<MatchesAdminDataset> {
@@ -326,7 +343,7 @@ async function readLocalDataset(): Promise<MatchesAdminDataset> {
       // Try next source
     }
   }
-  candidates.sort((a, b) => scoreDatasetFreshness(b) - scoreDatasetFreshness(a));
+  candidates.sort((a, b) => compareDatasetsFreshness(b, a));
   return candidates[0];
 }
 
@@ -346,10 +363,14 @@ async function writeFileAtomic(filePath: string, content: string): Promise<void>
 
 async function writeLocalDataset(dataset: MatchesAdminDataset): Promise<void> {
   const serialized = JSON.stringify(dataset, null, 2);
-  await Promise.allSettled([
+  const results = await Promise.allSettled([
     writeFileAtomic(TMP_ADMIN_DATA_PATH, serialized),
     writeFileAtomic(REPO_SEED_PATH, `${serialized}\n`),
   ]);
+  const allFailed = results.every((r) => r.status === 'rejected');
+  if (allFailed) {
+    console.warn('[admin-data] Failed to persist dataset to disk; kept in memory.');
+  }
 }
 
 async function getDataset(
@@ -368,6 +389,12 @@ async function getDataset(
   return { dataset: local, source: 'local' };
 }
 
+interface SyncDeletionsPayload {
+  customMatches?: Record<string, number>;
+  resultOverrides?: Record<string, number>;
+  teamPhotos?: Record<string, number>;
+}
+
 type AdminMutationBody =
   | { action: 'saveCustomMatch'; match: MatchItem }
   | { action: 'updateMatchSchedule'; match: MatchItem }
@@ -375,7 +402,12 @@ type AdminMutationBody =
   | { action: 'saveMatchResult'; matchId: string; result: MatchResultPayload }
   | { action: 'removeMatchResult'; matchId: string }
   | { action: 'saveTeamPhoto'; photo: TeamPhotoItem }
-  | { action: 'removeTeamPhoto'; photoId: string };
+  | { action: 'removeTeamPhoto'; photoId: string }
+  | {
+      action: 'syncDataset';
+      dataset: MatchesAdminDataset;
+      deletions?: SyncDeletionsPayload;
+    };
 
 export async function GET(req: NextRequest) {
   const forceRefresh = req.nextUrl.searchParams.get('refresh') === '1';
@@ -411,6 +443,8 @@ export async function POST(req: NextRequest) {
   return withAdminWriteLock(async () => {
     const state = getAdminState();
     const { dataset: current } = await getDataset(false);
+    const nextVersion = Math.max(1, current.version || 1) + 1;
+    const nextUpdatedAt = nextMonotonicTimestamp(current.updatedAt);
     let next: MatchesAdminDataset = current;
 
     switch (body.action) {
@@ -425,7 +459,8 @@ export async function POST(req: NextRequest) {
         const filtered = current.customMatches.filter((m) => m.id !== sanitized.id);
         next = {
           ...current,
-          updatedAt: new Date().toISOString(),
+          version: nextVersion,
+          updatedAt: nextUpdatedAt,
           customMatches: [...filtered, sanitized],
         };
         break;
@@ -457,7 +492,8 @@ export async function POST(req: NextRequest) {
           const existingRes = nextResultOverrides[sanitized.id];
           const validWinner =
             existingRes.winner === sanitized.teamA.rw ||
-            existingRes.winner === sanitized.teamB.rw
+            existingRes.winner === sanitized.teamB.rw ||
+            existingRes.winner === 'Seri'
               ? existingRes.winner
               : undefined;
           let syncedBadminton =
@@ -501,7 +537,8 @@ export async function POST(req: NextRequest) {
 
         next = {
           ...current,
-          updatedAt: new Date().toISOString(),
+          version: nextVersion,
+          updatedAt: nextUpdatedAt,
           customMatches: nextCustomMatches,
           defaultMatchOverrides: nextDefaultOverrides,
           resultOverrides: nextResultOverrides,
@@ -521,7 +558,8 @@ export async function POST(req: NextRequest) {
         delete nextResultOverrides[cleanId];
         next = {
           ...current,
-          updatedAt: new Date().toISOString(),
+          version: nextVersion,
+          updatedAt: nextUpdatedAt,
           customMatches: current.customMatches.filter((m) => m.id !== cleanId),
           resultOverrides: nextResultOverrides,
         };
@@ -539,7 +577,8 @@ export async function POST(req: NextRequest) {
         }
         next = {
           ...current,
-          updatedAt: new Date().toISOString(),
+          version: nextVersion,
+          updatedAt: nextUpdatedAt,
           resultOverrides: {
             ...current.resultOverrides,
             [cleanId]: sanitizedResult,
@@ -560,7 +599,8 @@ export async function POST(req: NextRequest) {
         delete nextResults[cleanId];
         next = {
           ...current,
-          updatedAt: new Date().toISOString(),
+          version: nextVersion,
+          updatedAt: nextUpdatedAt,
           resultOverrides: nextResults,
         };
         break;
@@ -576,7 +616,8 @@ export async function POST(req: NextRequest) {
         }
         next = {
           ...current,
-          updatedAt: new Date().toISOString(),
+          version: nextVersion,
+          updatedAt: nextUpdatedAt,
           teamPhotos: [
             sanitizedPhoto,
             ...current.teamPhotos.filter((p) => p.id !== sanitizedPhoto.id),
@@ -598,10 +639,64 @@ export async function POST(req: NextRequest) {
           : `teamphoto-${cleanId}`;
         next = {
           ...current,
-          updatedAt: new Date().toISOString(),
+          version: nextVersion,
+          updatedAt: nextUpdatedAt,
           teamPhotos: current.teamPhotos.filter(
             (p) => p.id !== cleanId && p.id !== prefixedId
           ),
+        };
+        break;
+      }
+
+      case 'syncDataset': {
+        const incoming = normalizeDataset(body.dataset);
+        const delCustom = body.deletions?.customMatches ?? {};
+        const delResults = body.deletions?.resultOverrides ?? {};
+        const delPhotos = body.deletions?.teamPhotos ?? {};
+
+        const customMap = new Map<string, MatchItem>();
+        for (const m of current.customMatches) {
+          if (m?.id && !delCustom[m.id]) customMap.set(m.id, m);
+        }
+        for (const m of incoming.customMatches) {
+          if (m?.id && !delCustom[m.id]) customMap.set(m.id, m);
+        }
+
+        const defaultMatchOverrides: Record<string, MatchItem> = {
+          ...current.defaultMatchOverrides,
+          ...incoming.defaultMatchOverrides,
+        };
+
+        const rawResults = {
+          ...current.resultOverrides,
+          ...incoming.resultOverrides,
+        };
+        const resultOverrides: Record<string, MatchResultPayload> = {};
+        for (const [id, val] of Object.entries(rawResults)) {
+          if (!delResults[id]) {
+            resultOverrides[id] = val;
+          }
+        }
+
+        const photoMap = new Map<string, TeamPhotoItem>();
+        for (const p of current.teamPhotos) {
+          if (p?.id && !delPhotos[p.id]) photoMap.set(p.id, p);
+        }
+        for (const p of incoming.teamPhotos) {
+          if (p?.id && !delPhotos[p.id]) photoMap.set(p.id, p);
+        }
+
+        next = {
+          version: Math.max(nextVersion, (incoming.version || 1) + 1),
+          updatedAt: nextMonotonicTimestamp(
+            Date.parse(incoming.updatedAt || '') > Date.parse(current.updatedAt || '')
+              ? incoming.updatedAt
+              : current.updatedAt
+          ),
+          customMatches: Array.from(customMap.values()),
+          defaultMatchOverrides,
+          resultOverrides,
+          teamPhotos: Array.from(photoMap.values()),
         };
         break;
       }

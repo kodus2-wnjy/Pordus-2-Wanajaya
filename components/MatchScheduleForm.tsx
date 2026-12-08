@@ -198,6 +198,7 @@ export default function MatchScheduleForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setErrorMessage('');
 
     if (isEditMode && !selectedMatch) {

@@ -32,6 +32,7 @@ interface LocalDeletions {
 const CACHE_MATCHES_DATASET_KEY = 'pordus2_admin_matches_v1';
 const CACHE_TEAM_PHOTOS_KEY = 'pordus2_team_photos_v1';
 const CACHE_LOCAL_DELETIONS_KEY = 'pordus2_local_deletions_v1';
+const CACHE_SYNC_META_KEY = 'pordus2_admin_sync_meta_v1';
 const LEGACY_DATASET_KEY = 'pordus2_admin_dataset_v1';
 const LEGACY_DRIVE_DATASET_KEY = 'pordus2_drive_dataset_cache_v1';
 const IDB_NAME = 'pordus2_storage_v1';
@@ -39,6 +40,43 @@ const IDB_STORE = 'kv';
 const IDB_PHOTOS_KEY = 'teamPhotos';
 const BROADCAST_CHANNEL_NAME = 'pordus2-admin-data-sync';
 const DELETION_TTL_MS = 24 * 60 * 60 * 1000;
+
+interface SyncMeta {
+  lastSyncedUpdatedAt: string;
+  lastSyncedVersion: number;
+  hasUnsyncedEdits: boolean;
+}
+
+function readSyncMeta(): SyncMeta {
+  if (typeof window === 'undefined') {
+    return { lastSyncedUpdatedAt: '', lastSyncedVersion: 0, hasUnsyncedEdits: false };
+  }
+  try {
+    const raw = window.localStorage.getItem(CACHE_SYNC_META_KEY);
+    if (!raw) {
+      return { lastSyncedUpdatedAt: '', lastSyncedVersion: 0, hasUnsyncedEdits: false };
+    }
+    const parsed = JSON.parse(raw) as Partial<SyncMeta>;
+    return {
+      lastSyncedUpdatedAt:
+        typeof parsed.lastSyncedUpdatedAt === 'string' ? parsed.lastSyncedUpdatedAt : '',
+      lastSyncedVersion:
+        typeof parsed.lastSyncedVersion === 'number' ? parsed.lastSyncedVersion : 0,
+      hasUnsyncedEdits: Boolean(parsed.hasUnsyncedEdits),
+    };
+  } catch {
+    return { lastSyncedUpdatedAt: '', lastSyncedVersion: 0, hasUnsyncedEdits: false };
+  }
+}
+
+function writeSyncMeta(meta: SyncMeta): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(CACHE_SYNC_META_KEY, JSON.stringify(meta));
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 function createEmptyMatchesDataset(): MatchesAdminDataset {
   return {
@@ -257,10 +295,10 @@ function writeCachedMatchesDataset(dataset: MatchesAdminDataset): void {
   // Persist teamPhotos in IndexedDB (handles tens of MB reliably)
   void writeIdbTeamPhotos(dataset.teamPhotos);
 
-  // Mirror teamPhotos in localStorage only if compact (< 1.2 MB)
+  // Mirror teamPhotos in localStorage if compact (< 2.2 MB) so instant reloads stay synchronous
   try {
     const serializedPhotos = JSON.stringify(dataset.teamPhotos);
-    if (serializedPhotos.length < 1_200_000) {
+    if (serializedPhotos.length < 2_200_000) {
       window.localStorage.setItem(CACHE_TEAM_PHOTOS_KEY, serializedPhotos);
     } else {
       window.localStorage.removeItem(CACHE_TEAM_PHOTOS_KEY);
@@ -413,6 +451,36 @@ export default function AdminDataProvider({
     []
   );
 
+  const pushMergedDatasetToServer = useCallback(
+    async (datasetToSync: MatchesAdminDataset, deletions: LocalDeletions) => {
+      try {
+        const res = await fetch('/api/admin-data', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'syncDataset',
+            dataset: datasetToSync,
+            deletions,
+          }),
+        });
+        if (!res.ok) return;
+        const json = (await res.json()) as { dataset?: MatchesAdminDataset };
+        if (json?.dataset) {
+          const synced = normalizeMatchesDataset(json.dataset);
+          writeSyncMeta({
+            lastSyncedUpdatedAt: synced.updatedAt,
+            lastSyncedVersion: synced.version || 1,
+            hasUnsyncedEdits: false,
+          });
+          applyMatchesDataset(synced, { broadcast: true });
+        }
+      } catch {
+        // Keep local dataset intact until server becomes reachable
+      }
+    },
+    [applyMatchesDataset]
+  );
+
   const fetchMatchesDataset = useCallback(
     async (force = false) => {
       const now = Date.now();
@@ -435,26 +503,87 @@ export default function AdminDataProvider({
         if (json?.dataset) {
           const incoming = normalizeMatchesDataset(json.dataset);
           const current = matchesRef.current;
+          const deletions = readLocalDeletions();
+          const meta = readSyncMeta();
 
-          if (json.source === 'local') {
-            if (Date.now() - lastMatchesMutationAtRef.current >= 10000 || !datasetHasAnyData(current)) {
-              applyMatchesDataset(incoming);
+          if (!datasetHasAnyData(current)) {
+            applyMatchesDataset(incoming);
+            writeSyncMeta({
+              lastSyncedUpdatedAt: incoming.updatedAt,
+              lastSyncedVersion: incoming.version || 1,
+              hasUnsyncedEdits: false,
+            });
+            return;
+          }
+
+          const tsIncoming = Date.parse(incoming.updatedAt || '') || 0;
+          const tsCurrent = Date.parse(current.updatedAt || '') || 0;
+          const tsLastSynced = Date.parse(meta.lastSyncedUpdatedAt || '') || 0;
+          const verIncoming = incoming.version || 1;
+          const verCurrent = current.version || 1;
+
+          const serverRegressed =
+            (tsLastSynced > 0 && tsIncoming < tsLastSynced) ||
+            (meta.lastSyncedVersion > 0 && verIncoming < meta.lastSyncedVersion);
+          const localIsNewer =
+            meta.hasUnsyncedEdits ||
+            serverRegressed ||
+            tsCurrent > tsIncoming ||
+            (tsCurrent === tsIncoming && verCurrent > verIncoming);
+
+          if (localIsNewer || json.source === 'fallback') {
+            const merged = mergeFallbackDatasets(incoming, current, deletions, true);
+            applyMatchesDataset(merged);
+            void pushMergedDatasetToServer(merged, deletions);
+            return;
+          }
+
+          if (
+            Date.now() - lastMatchesMutationAtRef.current >= 10000 &&
+            (tsIncoming > tsCurrent || verIncoming > verCurrent)
+          ) {
+            const recentDeletions: LocalDeletions = {
+              customMatches: {},
+              resultOverrides: {},
+              teamPhotos: {},
+            };
+            for (const [id, deletedAt] of Object.entries(deletions.customMatches)) {
+              if (deletedAt > tsIncoming) recentDeletions.customMatches[id] = deletedAt;
             }
-          } else {
-            if (!datasetHasAnyData(current)) {
-              applyMatchesDataset(incoming);
-            } else {
-              const deletions = readLocalDeletions();
-              const merged = mergeFallbackDatasets(incoming, current, deletions, true);
-              applyMatchesDataset(merged);
+            for (const [id, deletedAt] of Object.entries(deletions.resultOverrides)) {
+              if (deletedAt > tsIncoming) recentDeletions.resultOverrides[id] = deletedAt;
             }
+            for (const [id, deletedAt] of Object.entries(deletions.teamPhotos)) {
+              if (deletedAt > tsIncoming) recentDeletions.teamPhotos[id] = deletedAt;
+            }
+
+            const filteredIncoming: MatchesAdminDataset = {
+              ...incoming,
+              customMatches: incoming.customMatches.filter(
+                (m) => !recentDeletions.customMatches[m.id]
+              ),
+              resultOverrides: Object.fromEntries(
+                Object.entries(incoming.resultOverrides).filter(
+                  ([id]) => !recentDeletions.resultOverrides[id]
+                )
+              ),
+              teamPhotos: incoming.teamPhotos.filter(
+                (p) => !recentDeletions.teamPhotos[p.id]
+              ),
+            };
+            applyMatchesDataset(filteredIncoming);
+            writeSyncMeta({
+              lastSyncedUpdatedAt: incoming.updatedAt,
+              lastSyncedVersion: incoming.version || 1,
+              hasUnsyncedEdits: false,
+            });
           }
         }
       } catch {
         // Keep current cached dataset if offline
       }
     },
-    [applyMatchesDataset]
+    [applyMatchesDataset, pushMergedDatasetToServer]
   );
 
   useEffect(() => {
@@ -530,16 +659,24 @@ export default function AdminDataProvider({
       deletionAction?: { bucket: keyof LocalDeletions; id: string; deleted: boolean }
     ): Promise<CloudWriteResult> => {
       const prevSnapshot = matchesRef.current;
+      const prevMeta = readSyncMeta();
       const mySeq = ++matchesMutationSeqRef.current;
+      const prevTs = Date.parse(prevSnapshot.updatedAt || '') || 0;
+      const nextTs = Math.max(Date.now(), prevTs + 1);
       const optimisticNext: MatchesAdminDataset = {
         ...optimisticUpdater(prevSnapshot),
-        updatedAt: new Date().toISOString(),
+        version: Math.max(1, prevSnapshot.version || 1) + 1,
+        updatedAt: new Date(nextTs).toISOString(),
       };
       lastMatchesMutationAtRef.current = Date.now();
       const updatedDeletions = deletionAction
         ? markDeletion(deletionAction.bucket, deletionAction.id, deletionAction.deleted)
         : readLocalDeletions();
 
+      writeSyncMeta({
+        ...prevMeta,
+        hasUnsyncedEdits: true,
+      });
       applyMatchesDataset(optimisticNext, { broadcast: true });
 
       try {
@@ -552,6 +689,7 @@ export default function AdminDataProvider({
           if (deletionAction) {
             markDeletion(deletionAction.bucket, deletionAction.id, !deletionAction.deleted);
           }
+          writeSyncMeta(prevMeta);
           if (matchesMutationSeqRef.current === mySeq) {
             applyMatchesDataset(prevSnapshot, { broadcast: true });
           }
@@ -569,6 +707,11 @@ export default function AdminDataProvider({
           const incoming = normalizeMatchesDataset(json.dataset);
           if (json.source === 'local') {
             applyMatchesDataset(incoming, { broadcast: true });
+            writeSyncMeta({
+              lastSyncedUpdatedAt: incoming.updatedAt,
+              lastSyncedVersion: incoming.version || 1,
+              hasUnsyncedEdits: false,
+            });
           } else {
             const merged = mergeFallbackDatasets(
               incoming,
@@ -577,6 +720,11 @@ export default function AdminDataProvider({
               true
             );
             applyMatchesDataset(merged, { broadcast: true });
+            writeSyncMeta({
+              lastSyncedUpdatedAt: merged.updatedAt,
+              lastSyncedVersion: merged.version || 1,
+              hasUnsyncedEdits: false,
+            });
           }
         }
         lastMatchesMutationAtRef.current = Date.now();
@@ -585,6 +733,7 @@ export default function AdminDataProvider({
         if (deletionAction) {
           markDeletion(deletionAction.bucket, deletionAction.id, !deletionAction.deleted);
         }
+        writeSyncMeta(prevMeta);
         if (matchesMutationSeqRef.current === mySeq) {
           applyMatchesDataset(prevSnapshot, { broadcast: true });
         }
@@ -640,10 +789,12 @@ export default function AdminDataProvider({
             const existingRes = nextResultOverrides[cleanId];
             const validWinner =
               existingRes.winner === normalized.teamA.rw ||
-              existingRes.winner === normalized.teamB.rw
+              existingRes.winner === normalized.teamB.rw ||
+              existingRes.winner === 'Seri'
                 ? existingRes.winner
                 : undefined;
-            let syncedBadminton = existingRes.badmintonDoubles;
+            let syncedBadminton =
+              normalized.sport === 'Bulu Tangkis' ? existingRes.badmintonDoubles : undefined;
             if (
               normalized.sport === 'Bulu Tangkis' &&
               Array.isArray(normalized.badmintonDoubles) &&
@@ -661,10 +812,22 @@ export default function AdminDataProvider({
               });
             }
             nextResultOverrides[cleanId] = {
-              ...existingRes,
               status: normalized.status,
-              winner: validWinner,
-              ...(syncedBadminton ? { badmintonDoubles: syncedBadminton } : {}),
+              scoreA: existingRes.scoreA,
+              scoreB: existingRes.scoreB,
+              ...(validWinner ? { winner: validWinner } : {}),
+              ...(normalized.sport === 'Bola Voli' && existingRes.sets
+                ? { sets: existingRes.sets }
+                : {}),
+              ...(normalized.sport === 'Bulu Tangkis' && syncedBadminton
+                ? { badmintonDoubles: syncedBadminton }
+                : {}),
+              ...(normalized.sport === 'Tenis Meja' && existingRes.tableTennisMatches
+                ? { tableTennisMatches: existingRes.tableTennisMatches }
+                : {}),
+              ...(normalized.sport === 'Futsal Anak' && existingRes.futsalGoalScorers
+                ? { futsalGoalScorers: existingRes.futsalGoalScorers }
+                : {}),
             };
           }
 

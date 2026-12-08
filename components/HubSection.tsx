@@ -200,7 +200,12 @@ function buildSportStandings(
     rowA.partaiPointDiff += diffA;
     rowB.partaiPointDiff += diffB;
 
-    if (m.winner === m.teamA.rw) {
+    if (m.winner === 'Seri') {
+      rowA.draw += 1;
+      rowB.draw += 1;
+      rowA.points += 1;
+      rowB.points += 1;
+    } else if (m.winner === m.teamA.rw) {
       rowA.won += 1;
       rowA.points += 3;
       rowB.lost += 1;
@@ -318,6 +323,7 @@ function buildMedalStandings(matches: MatchItem[]): RWStanding[] {
 
   officialMatches.forEach((m) => {
     if (m.status !== 'Selesai') return;
+    if (m.winner === 'Seri') return;
     const { scoreA, scoreB } = getMatchSetScores(m);
     const resolvedWinner =
       m.winner ||
@@ -780,8 +786,8 @@ export default function HubSection({
                     ...ovr,
                     partai: sched.partai ?? ovr.partai,
                     label: sched.label || ovr.label,
-                    pairA: sched.pairA || ovr.pairA,
-                    pairB: sched.pairB || ovr.pairB,
+                    pairA: ovr.pairA || sched.pairA,
+                    pairB: ovr.pairB || sched.pairB,
                     scoreA: ovr.scoreA,
                     scoreB: ovr.scoreB,
                   };

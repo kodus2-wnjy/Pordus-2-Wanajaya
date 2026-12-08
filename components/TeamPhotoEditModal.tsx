@@ -71,7 +71,7 @@ async function compressImageFile(file: File): Promise<{ dataUrl: string; size: n
       el.src = objectUrl;
     });
 
-    const maxDim = 1400;
+    const maxDim = 1200;
     const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
     const targetW = Math.max(1, Math.round(img.width * scale));
     const targetH = Math.max(1, Math.round(img.height * scale));
@@ -85,15 +85,15 @@ async function compressImageFile(file: File): Promise<{ dataUrl: string; size: n
     }
     ctx.drawImage(img, 0, 0, targetW, targetH);
 
-    let dataUrl = canvas.toDataURL('image/jpeg', 0.84);
-    if (dataUrl.length > 1_600_000) {
-      dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+    let dataUrl = canvas.toDataURL('image/jpeg', 0.80);
+    if (dataUrl.length > 550_000) {
+      dataUrl = canvas.toDataURL('image/jpeg', 0.68);
     }
-    if (dataUrl.length > 2_500_000) {
-      dataUrl = canvas.toDataURL('image/jpeg', 0.58);
+    if (dataUrl.length > 850_000) {
+      dataUrl = canvas.toDataURL('image/jpeg', 0.56);
     }
-    if (dataUrl.length > 2_700_000) {
-      throw new Error('Ukuran gambar terlalu besar setelah dikompresi. Gunakan foto di bawah 5 MB.');
+    if (dataUrl.length > 1_800_000) {
+      throw new Error('Ukuran gambar terlalu besar setelah dikompresi. Gunakan foto yang lebih kecil.');
     }
 
     return {
@@ -279,6 +279,7 @@ function TeamPhotoEditModalInner({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving || isCompressing) return;
     setNotice(null);
 
     const finalImageUrl = pendingImageUrl || currentSlot.imageUrl;

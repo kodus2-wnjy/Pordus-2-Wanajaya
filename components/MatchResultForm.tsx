@@ -169,6 +169,7 @@ export default function MatchResultForm({
     match?: MatchItem
   ): 'auto' | 'teamA' | 'teamB' | 'draw' => {
     if (!match?.winner) return 'auto';
+    if (match.winner === 'Seri') return 'draw';
     const sA = match.teamA.score ?? 0;
     const sB = match.teamB.score ?? 0;
     const autoWinner = sA > sB ? match.teamA.rw : sB > sA ? match.teamB.rw : '';
@@ -493,7 +494,7 @@ export default function MatchResultForm({
     } else if (winnerMode === 'teamB') {
       resolvedWinner = selectedMatch.teamB.rw;
     } else if (winnerMode === 'draw') {
-      resolvedWinner = undefined;
+      resolvedWinner = status === 'Selesai' ? 'Seri' : undefined;
     } else if (status === 'Selesai') {
       if (parsedA > parsedB) resolvedWinner = selectedMatch.teamA.rw;
       else if (parsedB > parsedA) resolvedWinner = selectedMatch.teamB.rw;

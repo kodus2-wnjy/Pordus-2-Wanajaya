@@ -411,6 +411,7 @@ function ThreadsSportCarouselRow({
                       className="absolute inset-0 w-full h-full text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                     >
                       <TeamPhotoMedia
+                        key={item.imageUrl}
                         src={item.imageUrl}
                         alt={`Foto tim ${item.rw} ${item.teamName} cabang ${item.sport} ${itemGender}`}
                         rw={item.rw}
@@ -777,6 +778,7 @@ export default function TeamPhotosSection({
 
             <div className="relative aspect-[4/3] w-full bg-slate-950">
               <TeamPhotoMedia
+                key={lightboxPhoto.imageUrl}
                 src={lightboxPhoto.imageUrl}
                 alt={`Foto tim ${lightboxPhoto.rw} ${lightboxPhoto.teamName}`}
                 rw={lightboxPhoto.rw}
