@@ -407,6 +407,7 @@ type AdminMutationBody =
       action: 'syncDataset';
       dataset: MatchesAdminDataset;
       deletions?: SyncDeletionsPayload;
+      authoritative?: boolean;
     };
 
 export async function GET(req: NextRequest) {
@@ -653,24 +654,32 @@ export async function POST(req: NextRequest) {
         const delCustom = body.deletions?.customMatches ?? {};
         const delResults = body.deletions?.resultOverrides ?? {};
         const delPhotos = body.deletions?.teamPhotos ?? {};
+        const useAuthoritative =
+          Boolean(body.authoritative) && compareDatasetsFreshness(incoming, current) >= 0;
 
         const customMap = new Map<string, MatchItem>();
-        for (const m of current.customMatches) {
-          if (m?.id && !delCustom[m.id]) customMap.set(m.id, m);
+        if (!useAuthoritative) {
+          for (const m of current.customMatches) {
+            if (m?.id && !delCustom[m.id]) customMap.set(m.id, m);
+          }
         }
         for (const m of incoming.customMatches) {
           if (m?.id && !delCustom[m.id]) customMap.set(m.id, m);
         }
 
-        const defaultMatchOverrides: Record<string, MatchItem> = {
-          ...current.defaultMatchOverrides,
-          ...incoming.defaultMatchOverrides,
-        };
+        const defaultMatchOverrides: Record<string, MatchItem> = useAuthoritative
+          ? { ...incoming.defaultMatchOverrides }
+          : {
+              ...current.defaultMatchOverrides,
+              ...incoming.defaultMatchOverrides,
+            };
 
-        const rawResults = {
-          ...current.resultOverrides,
-          ...incoming.resultOverrides,
-        };
+        const rawResults = useAuthoritative
+          ? { ...incoming.resultOverrides }
+          : {
+              ...current.resultOverrides,
+              ...incoming.resultOverrides,
+            };
         const resultOverrides: Record<string, MatchResultPayload> = {};
         for (const [id, val] of Object.entries(rawResults)) {
           if (!delResults[id]) {
@@ -679,8 +688,10 @@ export async function POST(req: NextRequest) {
         }
 
         const photoMap = new Map<string, TeamPhotoItem>();
-        for (const p of current.teamPhotos) {
-          if (p?.id && !delPhotos[p.id]) photoMap.set(p.id, p);
+        if (!useAuthoritative) {
+          for (const p of current.teamPhotos) {
+            if (p?.id && !delPhotos[p.id]) photoMap.set(p.id, p);
+          }
         }
         for (const p of incoming.teamPhotos) {
           if (p?.id && !delPhotos[p.id]) photoMap.set(p.id, p);

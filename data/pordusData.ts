@@ -803,14 +803,4 @@ export const INITIAL_TEAM_PHOTOS: TeamPhotoItem[] = [
     imageUrl: '/assets/aistudio/RW_025_c26b63ae.jpg',
     rosterNote: 'Sistem Bertemu · U-12',
   },
-  {
-    id: 'tp-futsal-putra-5',
-    sport: 'Futsal Anak',
-    category: 'Putra · U-12',
-    rw: 'RW 015',
-    teamName: RW_LOGOS['RW 015'].name,
-    caption: 'Skuad cilik putra U-12 RW 015 siap meramaikan pertandingan eksibisi 5 vs 5.',
-    imageUrl: '/images/futsal_anak_pordus_1794727648397.jpg',
-    rosterNote: 'Skuad Muda RW 015',
-  },
 ];

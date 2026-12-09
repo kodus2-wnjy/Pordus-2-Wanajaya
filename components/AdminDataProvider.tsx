@@ -39,7 +39,7 @@ const IDB_NAME = 'pordus2_storage_v1';
 const IDB_STORE = 'kv';
 const IDB_PHOTOS_KEY = 'teamPhotos';
 const BROADCAST_CHANNEL_NAME = 'pordus2-admin-data-sync';
-const DELETION_TTL_MS = 24 * 60 * 60 * 1000;
+const DELETION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 interface SyncMeta {
   lastSyncedUpdatedAt: string;
@@ -452,7 +452,11 @@ export default function AdminDataProvider({
   );
 
   const pushMergedDatasetToServer = useCallback(
-    async (datasetToSync: MatchesAdminDataset, deletions: LocalDeletions) => {
+    async (
+      datasetToSync: MatchesAdminDataset,
+      deletions: LocalDeletions,
+      authoritative = false
+    ) => {
       try {
         const res = await fetch('/api/admin-data', {
           method: 'POST',
@@ -461,6 +465,7 @@ export default function AdminDataProvider({
             action: 'syncDataset',
             dataset: datasetToSync,
             deletions,
+            ...(authoritative ? { authoritative: true } : {}),
           }),
         });
         if (!res.ok) return;
@@ -531,10 +536,16 @@ export default function AdminDataProvider({
             tsCurrent > tsIncoming ||
             (tsCurrent === tsIncoming && verCurrent > verIncoming);
 
+          if (serverRegressed) {
+            applyMatchesDataset(current);
+            void pushMergedDatasetToServer(current, deletions, true);
+            return;
+          }
+
           if (localIsNewer || json.source === 'fallback') {
             const merged = mergeFallbackDatasets(incoming, current, deletions, true);
             applyMatchesDataset(merged);
-            void pushMergedDatasetToServer(merged, deletions);
+            void pushMergedDatasetToServer(merged, deletions, false);
             return;
           }
 
