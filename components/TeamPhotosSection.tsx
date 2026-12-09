@@ -210,12 +210,14 @@ function TeamPhotoMedia({
   }
 
   const isLocalAsset = src.startsWith('/');
+  const hasImageExtension = /\.(jpe?g|png|webp|gif|avif|svg)(\?|$)/i.test(src);
   if (isLocalAsset) {
     return (
       <Image
         src={src}
         alt={alt}
         fill
+        unoptimized={!hasImageExtension}
         loading="lazy"
         sizes={sizes}
         onError={() => setHasError(true)}
@@ -546,6 +548,17 @@ export default function TeamPhotosSection({
             if (!customByRw.has(p.rw)) {
               customByRw.set(p.rw, p);
             }
+            if (!teamStatsMap.has(p.rw)) {
+              teamStatsMap.set(p.rw, {
+                roundLabel: p.rosterNote || group.subtitle,
+                matchesCount: 0,
+              });
+            }
+          }
+        });
+
+        INITIAL_TEAM_PHOTOS.forEach((p) => {
+          if (p.sport === group.sport && getTeamPhotoGender(p) === group.gender) {
             if (!teamStatsMap.has(p.rw)) {
               teamStatsMap.set(p.rw, {
                 roundLabel: p.rosterNote || group.subtitle,

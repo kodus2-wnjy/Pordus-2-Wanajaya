@@ -528,6 +528,7 @@ function TeamPhotoEditModalInner({
                       src={previewSrc}
                       alt={`Pratinjau foto tim ${rw} ${sport} ${gender}`}
                       fill
+                      unoptimized={!/\.(jpe?g|png|webp|gif|avif|svg)(\?|$)/i.test(previewSrc)}
                       sizes="(max-width: 640px) 92vw, 360px"
                       className="object-cover object-top"
                       referrerPolicy="no-referrer"
