@@ -148,7 +148,15 @@ function mapFirebaseAuthError(error: unknown): {
   const hostname =
     typeof window !== 'undefined' ? window.location.hostname : '';
 
-  console.error('Google admin sign-in error:', code || error, rawMessage);
+  const isEmbedded =
+    typeof window !== 'undefined' && window.self !== window.top;
+  const isExpectedDismissal =
+    code === 'auth/popup-closed-by-user' ||
+    code === 'auth/cancelled-popup-request';
+
+  if (!isExpectedDismissal) {
+    console.warn('Google admin sign-in failed:', code || error, rawMessage);
+  }
 
   if (
     code === 'auth/missing-initial-state' ||
@@ -165,9 +173,10 @@ function mapFirebaseAuthError(error: unknown): {
   switch (code) {
     case 'auth/popup-closed-by-user':
       return {
-        errorMessage:
-          'Jendela login Google ditutup sebelum selesai. Coba klik lagi, atau gunakan tombol Login via Halaman Penuh di bawah.',
-        suggestRedirect: true,
+        errorMessage: isEmbedded
+          ? 'Jendela login Google ditutup sebelum selesai. Coba klik lagi dan tunggu jendela tertutup otomatis, atau buka web di tab browser baru.'
+          : 'Jendela login Google ditutup sebelum selesai. Coba klik lagi, atau gunakan tombol Login via Halaman Penuh di bawah.',
+        suggestRedirect: !isEmbedded,
       };
     case 'auth/cancelled-popup-request':
       return {
@@ -177,9 +186,10 @@ function mapFirebaseAuthError(error: unknown): {
       };
     case 'auth/popup-blocked':
       return {
-        errorMessage:
-          'Popup login diblokir oleh browser Anda. Izinkan popup untuk situs ini atau gunakan Login via Halaman Penuh di bawah.',
-        suggestRedirect: true,
+        errorMessage: isEmbedded
+          ? 'Popup login diblokir oleh browser Anda. Izinkan popup untuk situs ini atau buka web di tab browser baru.'
+          : 'Popup login diblokir oleh browser Anda. Izinkan popup untuk situs ini atau gunakan Login via Halaman Penuh di bawah.',
+        suggestRedirect: !isEmbedded,
       };
     case 'auth/operation-not-supported-in-this-environment':
     case 'auth/web-storage-unsupported':
@@ -207,9 +217,10 @@ function mapFirebaseAuthError(error: unknown): {
       };
     case 'auth/internal-error':
       return {
-        errorMessage:
-          'Browser memblokir popup login Google (cookie pihak ketiga diblokir). Buka di Chrome/Safari atau gunakan Login via Halaman Penuh.',
-        suggestRedirect: true,
+        errorMessage: isEmbedded
+          ? 'Browser memblokir popup login Google di tampilan pratinjau. Buka web di tab browser baru (Chrome/Safari) lalu coba lagi.'
+          : 'Browser memblokir popup login Google (cookie pihak ketiga diblokir). Buka di Chrome/Safari atau gunakan Login via Halaman Penuh.',
+        suggestRedirect: !isEmbedded,
       };
     default: {
       const detail = code || rawMessage.slice(0, 80);
@@ -217,7 +228,7 @@ function mapFirebaseAuthError(error: unknown): {
         errorMessage: detail
           ? `Gagal masuk dengan Google Panitia (${detail}). Silakan coba lagi.`
           : 'Gagal masuk dengan Google Panitia. Silakan coba lagi.',
-        suggestRedirect: true,
+        suggestRedirect: !isEmbedded,
       };
     }
   }
@@ -362,6 +373,25 @@ export function useAdminAuth() {
         setAdminAuthenticated(true);
         return { ok: true };
       } catch (error) {
+        const code =
+          error && typeof error === 'object' && 'code' in error
+            ? String((error as { code?: unknown }).code)
+            : '';
+
+        if (code === 'auth/popup-closed-by-user') {
+          await new Promise((resolve) => setTimeout(resolve, 400));
+          const recoveredUser = auth.currentUser;
+          if (recoveredUser?.emailVerified) {
+            const authorized = await checkUserIsCloudAdmin(recoveredUser);
+            if (authorized) {
+              setCloudUser(recoveredUser);
+              setIsCloudAdmin(true);
+              setAdminAuthenticated(true);
+              return { ok: true };
+            }
+          }
+        }
+
         const mapped = mapFirebaseAuthError(error);
         return {
           ok: false,
