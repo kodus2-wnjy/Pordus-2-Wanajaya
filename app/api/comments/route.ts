@@ -4,6 +4,8 @@ import os from 'os';
 import path from 'path';
 import commentsSeedJson from '@/data/comments-seed.json';
 
+export const dynamic = 'force-dynamic';
+
 export interface StoredComment {
   id: string;
   parentId?: string;
@@ -23,6 +25,7 @@ const REPO_COMMENTS_SEED_PATH = path.join(process.cwd(), 'data', 'comments-seed.
 
 interface CommentsGlobalState {
   memoryStore: CommentsStoreData | null;
+  lastDiskStamp: string;
   writeQueue: Promise<void>;
 }
 
@@ -34,6 +37,7 @@ function getCommentsState(): CommentsGlobalState {
   if (!globalForComments.__pordusCommentsState) {
     globalForComments.__pordusCommentsState = {
       memoryStore: null,
+      lastDiskStamp: '',
       writeQueue: Promise.resolve(),
     };
   }
@@ -147,18 +151,35 @@ async function writeLocalStore(data: CommentsStoreData): Promise<void> {
   ]);
 }
 
-async function readStore(): Promise<CommentsStoreData> {
+async function getCommentsDiskStamp(): Promise<string> {
+  const stamps = await Promise.all(
+    [TMP_COMMENTS_PATH, REPO_COMMENTS_SEED_PATH].map(async (filePath) => {
+      try {
+        const st = await fs.stat(filePath);
+        return `${Math.trunc(st.mtimeMs)}:${st.size}`;
+      } catch {
+        return 'missing';
+      }
+    })
+  );
+  return stamps.join('|');
+}
+
+async function readStore(forceRefresh = false): Promise<CommentsStoreData> {
   const state = getCommentsState();
-  if (state.memoryStore) {
+  const diskStamp = await getCommentsDiskStamp();
+  if (state.memoryStore && !forceRefresh && diskStamp === state.lastDiskStamp) {
     return state.memoryStore;
   }
   const local = await readLocalStore();
   state.memoryStore = local;
+  state.lastDiskStamp = await getCommentsDiskStamp();
   return local;
 }
 
-export async function GET() {
-  const store = await readStore();
+export async function GET(req: NextRequest) {
+  const forceRefresh = req.nextUrl.searchParams.get('refresh') === '1';
+  const store = await readStore(forceRefresh);
   return NextResponse.json(
     {
       comments: store.comments,
@@ -166,7 +187,8 @@ export async function GET() {
     },
     {
       headers: {
-        'Cache-Control': 'no-store',
+        'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+        Pragma: 'no-cache',
       },
     }
   );
@@ -203,6 +225,7 @@ export async function POST(req: NextRequest) {
     };
     state.memoryStore = nextStore;
     await writeLocalStore(nextStore);
+    state.lastDiskStamp = await getCommentsDiskStamp();
 
     return NextResponse.json({ ok: true, comment: sanitized });
   });
@@ -236,6 +259,7 @@ export async function DELETE(req: NextRequest) {
     };
     state.memoryStore = nextStore;
     await writeLocalStore(nextStore);
+    state.lastDiskStamp = await getCommentsDiskStamp();
 
     return NextResponse.json({ ok: true, deletedIds: Array.from(idsToDelete) });
   });

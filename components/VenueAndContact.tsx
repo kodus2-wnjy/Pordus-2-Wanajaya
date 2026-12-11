@@ -6,7 +6,7 @@ import { MapPin, Mail, Clock, ShieldCheck } from 'lucide-react';
 export default function VenueAndContact() {
   return (
     <section className="py-8 md:py-12 relative">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8">
         <div className="glass-card rounded-3xl border border-white/15 p-4 sm:p-10">
           <div className="max-w-2xl">
             <span className="text-xs font-bold tracking-widest text-cyan-400 uppercase">

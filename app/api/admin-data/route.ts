@@ -6,6 +6,8 @@ import type { MatchItem, TeamPhotoItem } from '@/data/pordusData';
 import type { MatchResultPayload } from '@/components/MatchResultForm';
 import seedDataJson from '@/data/admin-data-seed.json';
 
+export const dynamic = 'force-dynamic';
+
 export interface MatchesAdminDataset {
   version: number;
   updatedAt: string;
@@ -23,6 +25,7 @@ export type DatasetSource = 'local' | 'fallback';
 
 interface AdminDataGlobalState {
   memoryDataset: MatchesAdminDataset | null;
+  lastDiskStamp: string;
   writeQueue: Promise<void>;
 }
 
@@ -34,6 +37,7 @@ function getAdminState(): AdminDataGlobalState {
   if (!globalForAdminData.__pordusAdminDataState) {
     globalForAdminData.__pordusAdminDataState = {
       memoryDataset: null,
+      lastDiskStamp: '',
       writeQueue: Promise.resolve(),
     };
   }
@@ -373,11 +377,26 @@ async function writeLocalDataset(dataset: MatchesAdminDataset): Promise<void> {
   }
 }
 
+async function getDiskStamp(): Promise<string> {
+  const stamps = await Promise.all(
+    [TMP_ADMIN_DATA_PATH, REPO_SEED_PATH].map(async (filePath) => {
+      try {
+        const st = await fs.stat(filePath);
+        return `${Math.trunc(st.mtimeMs)}:${st.size}`;
+      } catch {
+        return 'missing';
+      }
+    })
+  );
+  return stamps.join('|');
+}
+
 async function getDataset(
   forceRefresh = false
 ): Promise<{ dataset: MatchesAdminDataset; source: DatasetSource }> {
   const state = getAdminState();
-  if (state.memoryDataset && !forceRefresh) {
+  const diskStamp = await getDiskStamp();
+  if (state.memoryDataset && !forceRefresh && diskStamp === state.lastDiskStamp) {
     return {
       dataset: state.memoryDataset,
       source: 'local',
@@ -386,6 +405,7 @@ async function getDataset(
 
   const local = await readLocalDataset();
   state.memoryDataset = local;
+  state.lastDiskStamp = await getDiskStamp();
   return { dataset: local, source: 'local' };
 }
 
@@ -417,7 +437,8 @@ export async function GET(req: NextRequest) {
     { dataset, source },
     {
       headers: {
-        'Cache-Control': 'no-store',
+        'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+        Pragma: 'no-cache',
       },
     }
   );
@@ -721,6 +742,7 @@ export async function POST(req: NextRequest) {
 
     state.memoryDataset = next;
     await writeLocalDataset(next);
+    state.lastDiskStamp = await getDiskStamp();
 
     return NextResponse.json({
       ok: true,

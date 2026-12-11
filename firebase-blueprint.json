@@ -1,0 +1,310 @@
+{
+  "entities": {
+    "TournamentMatch": {
+      "title": "TournamentMatch",
+      "description": "Custom or overridden match schedule entry for PORDUS 2 Wanajaya.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sport": {
+          "type": "string",
+          "enum": ["Bulu Tangkis", "Bola Voli", "Tenis Meja", "Futsal Anak"]
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "round": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "teamA": {
+          "type": "object",
+          "description": "Contingent A metadata (rw, optional name, logo, score)."
+        },
+        "teamB": {
+          "type": "object",
+          "description": "Contingent B metadata (rw, optional name, logo, score)."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "time": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "venue": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Selesai", "Sedang Berlangsung", "Segera"]
+        },
+        "winner": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "sets": {
+          "type": "array",
+          "description": "Volleyball set scores (max 10)."
+        },
+        "badmintonDoubles": {
+          "type": "array",
+          "description": "Badminton doubles partai scores (max 5)."
+        },
+        "tableTennisMatches": {
+          "type": "array",
+          "description": "Table tennis partai scores (max 10)."
+        },
+        "futsalGoalScorers": {
+          "type": "array",
+          "description": "Futsal kids goal scorers (max 50)."
+        },
+        "isCustom": {
+          "type": "boolean"
+        },
+        "deleted": {
+          "type": "boolean"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "sport", "category", "round", "teamA", "teamB", "date", "time", "venue", "status", "updatedBy", "updatedAt"]
+    },
+    "MatchResultOverride": {
+      "title": "MatchResultOverride",
+      "description": "Official result override or reset tombstone for a match.",
+      "type": "object",
+      "properties": {
+        "matchId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Selesai", "Sedang Berlangsung", "Segera"]
+        },
+        "scoreA": {
+          "type": "number"
+        },
+        "scoreB": {
+          "type": "number"
+        },
+        "winner": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "sets": {
+          "type": "array",
+          "description": "Volleyball set scores (max 10)."
+        },
+        "badmintonDoubles": {
+          "type": "array",
+          "description": "Badminton doubles partai scores (max 5)."
+        },
+        "tableTennisMatches": {
+          "type": "array",
+          "description": "Table tennis partai scores (max 10)."
+        },
+        "futsalGoalScorers": {
+          "type": "array",
+          "description": "Futsal kids goal scorers (max 50)."
+        },
+        "deleted": {
+          "type": "boolean"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["matchId", "status", "scoreA", "scoreB", "updatedBy", "updatedAt"]
+    },
+    "TeamPhoto": {
+      "title": "TeamPhoto",
+      "description": "Participant team photo override or reset tombstone.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sport": {
+          "type": "string",
+          "enum": ["Bulu Tangkis", "Bola Voli", "Tenis Meja", "Futsal Anak"]
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "rw": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "teamName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "caption": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 800000
+        },
+        "rosterNote": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "size": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "number"
+        },
+        "isCustom": {
+          "type": "boolean"
+        },
+        "deleted": {
+          "type": "boolean"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "sport", "category", "rw", "teamName", "caption", "imageUrl", "updatedBy", "updatedAt"]
+    },
+    "TournamentComment": {
+      "title": "TournamentComment",
+      "description": "Public supporter comment or reply in the tournament portal.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "parentId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "rw": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "message": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500
+        },
+        "authorUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "rw", "message", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized committee admin account granted by bootstrap admin.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/TournamentMatch" },
+      "description": "Custom tournament match schedules and deletion tombstones."
+    },
+    "/defaultMatchOverrides/{matchId}": {
+      "schema": { "$ref": "#/entities/TournamentMatch" },
+      "description": "Schedule overrides for built-in default tournament matches."
+    },
+    "/resultOverrides/{matchId}": {
+      "schema": { "$ref": "#/entities/MatchResultOverride" },
+      "description": "Official match results and reset tombstones."
+    },
+    "/teamPhotos/{photoId}": {
+      "schema": { "$ref": "#/entities/TeamPhoto" },
+      "description": "Custom team photos per contingent and sport category."
+    },
+    "/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/TournamentComment" },
+      "description": "Public comments and replies from tournament spectators."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Committee admin accounts managed by the bootstrap admin."
+    }
+  }
+}

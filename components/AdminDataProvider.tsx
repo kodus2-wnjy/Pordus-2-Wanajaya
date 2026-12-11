@@ -5,12 +5,34 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  limit,
+  onSnapshot,
+  query,
+  setDoc,
+  serverTimestamp,
+  writeBatch,
+} from 'firebase/firestore';
 import { MatchItem, TeamPhotoItem } from '@/data/pordusData';
 import type { MatchResultPayload } from '@/components/MatchResultForm';
 import type { CloudWriteResult } from '@/lib/tournamentSync';
+import seedDataJson from '@/data/admin-data-seed.json';
+import {
+  BOOTSTRAP_ADMIN_EMAIL,
+  OperationType,
+  auth,
+  db,
+  handleFirestoreError,
+  isPermissionDeniedError,
+  isQuotaExceededError,
+} from '@/lib/firebase';
 
 export interface MatchesAdminDataset {
   version: number;
@@ -21,156 +43,294 @@ export interface MatchesAdminDataset {
   teamPhotos: TeamPhotoItem[];
 }
 
-type DatasetSource = 'local' | 'fallback';
-
-interface LocalDeletions {
-  customMatches: Record<string, number>;
-  resultOverrides: Record<string, number>;
-  teamPhotos: Record<string, number>;
+interface FirestoreMatchRecord extends MatchItem {
+  deleted?: boolean;
 }
 
-const CACHE_MATCHES_DATASET_KEY = 'pordus2_admin_matches_v1';
-const CACHE_TEAM_PHOTOS_KEY = 'pordus2_team_photos_v1';
-const CACHE_LOCAL_DELETIONS_KEY = 'pordus2_local_deletions_v1';
-const CACHE_SYNC_META_KEY = 'pordus2_admin_sync_meta_v1';
-const LEGACY_DATASET_KEY = 'pordus2_admin_dataset_v1';
-const LEGACY_DRIVE_DATASET_KEY = 'pordus2_drive_dataset_cache_v1';
-const IDB_NAME = 'pordus2_storage_v1';
+interface FirestoreResultRecord extends MatchResultPayload {
+  matchId: string;
+  deleted?: boolean;
+}
+
+interface FirestoreTeamPhotoRecord extends TeamPhotoItem {
+  deleted?: boolean;
+}
+
+const CACHE_MATCHES_DATASET_KEY = 'pordus2_admin_matches_v2';
+const CACHE_TEAM_PHOTOS_KEY = 'pordus2_team_photos_v2';
+const IDB_NAME = 'pordus2_storage_v2';
 const IDB_STORE = 'kv';
 const IDB_PHOTOS_KEY = 'teamPhotos';
-const BROADCAST_CHANNEL_NAME = 'pordus2-admin-data-sync';
-const DELETION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
-interface SyncMeta {
-  lastSyncedUpdatedAt: string;
-  lastSyncedVersion: number;
-  hasUnsyncedEdits: boolean;
+function sanitizeId(raw: unknown): string {
+  return String(raw || '')
+    .replace(/[^a-zA-Z0-9_-]/g, '')
+    .slice(0, 128);
 }
 
-function readSyncMeta(): SyncMeta {
-  if (typeof window === 'undefined') {
-    return { lastSyncedUpdatedAt: '', lastSyncedVersion: 0, hasUnsyncedEdits: false };
-  }
-  try {
-    const raw = window.localStorage.getItem(CACHE_SYNC_META_KEY);
-    if (!raw) {
-      return { lastSyncedUpdatedAt: '', lastSyncedVersion: 0, hasUnsyncedEdits: false };
-    }
-    const parsed = JSON.parse(raw) as Partial<SyncMeta>;
-    return {
-      lastSyncedUpdatedAt:
-        typeof parsed.lastSyncedUpdatedAt === 'string' ? parsed.lastSyncedUpdatedAt : '',
-      lastSyncedVersion:
-        typeof parsed.lastSyncedVersion === 'number' ? parsed.lastSyncedVersion : 0,
-      hasUnsyncedEdits: Boolean(parsed.hasUnsyncedEdits),
-    };
-  } catch {
-    return { lastSyncedUpdatedAt: '', lastSyncedVersion: 0, hasUnsyncedEdits: false };
-  }
+function clampScore(val: unknown): number {
+  const n = typeof val === 'number' ? val : Number(val);
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.min(999, Math.round(n)));
 }
 
-function writeSyncMeta(meta: SyncMeta): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(CACHE_SYNC_META_KEY, JSON.stringify(meta));
-  } catch {
-    // Ignore storage errors
-  }
-}
+function sanitizeMatchTeam(raw: unknown, fallbackRw: string): MatchItem['teamA'] {
+  const team =
+    raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const rw = String(team.rw || fallbackRw).trim().slice(0, 40) || fallbackRw;
+  const name =
+    typeof team.name === 'string' && team.name.trim()
+      ? team.name.trim().slice(0, 100)
+      : undefined;
+  const logo =
+    typeof team.logo === 'string' && team.logo.trim()
+      ? team.logo.trim().slice(0, 300)
+      : undefined;
+  const score =
+    typeof team.score === 'number' && Number.isFinite(team.score)
+      ? clampScore(team.score)
+      : undefined;
 
-function createEmptyMatchesDataset(): MatchesAdminDataset {
   return {
-    version: 1,
-    updatedAt: '',
-    customMatches: [],
-    defaultMatchOverrides: {},
-    resultOverrides: {},
-    teamPhotos: [],
+    rw,
+    ...(name ? { name } : {}),
+    ...(logo ? { logo } : {}),
+    ...(score !== undefined ? { score } : {}),
   };
 }
 
-function createEmptyDeletions(): LocalDeletions {
+function sanitizeMatchItem(raw: unknown): MatchItem | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const id = sanitizeId(obj.id);
+  if (!id) return null;
+
+  const allowedSports: MatchItem['sport'][] = [
+    'Bulu Tangkis',
+    'Bola Voli',
+    'Tenis Meja',
+    'Futsal Anak',
+  ];
+  const sport = allowedSports.includes(obj.sport as MatchItem['sport'])
+    ? (obj.sport as MatchItem['sport'])
+    : 'Bulu Tangkis';
+
+  const allowedStatuses: MatchItem['status'][] = [
+    'Selesai',
+    'Sedang Berlangsung',
+    'Segera',
+  ];
+  const status = allowedStatuses.includes(obj.status as MatchItem['status'])
+    ? (obj.status as MatchItem['status'])
+    : 'Segera';
+
+  const winner =
+    typeof obj.winner === 'string' && obj.winner.trim()
+      ? obj.winner.trim().slice(0, 40)
+      : undefined;
+
   return {
-    customMatches: {},
-    resultOverrides: {},
-    teamPhotos: {},
+    id,
+    sport,
+    category: String(obj.category || 'Dewasa').trim().slice(0, 64) || 'Dewasa',
+    round: String(obj.round || 'Penyisihan').trim().slice(0, 64) || 'Penyisihan',
+    teamA: sanitizeMatchTeam(obj.teamA, 'RW 015'),
+    teamB: sanitizeMatchTeam(obj.teamB, 'RW 016'),
+    date: String(obj.date || '-').trim().slice(0, 80) || '-',
+    time: String(obj.time || '-').trim().slice(0, 40) || '-',
+    venue: String(obj.venue || 'SOR RW 017').trim().slice(0, 120) || 'SOR RW 017',
+    status,
+    ...(winner ? { winner } : {}),
+    ...(Array.isArray(obj.sets)
+      ? { sets: (obj.sets as MatchItem['sets'])!.slice(0, 10) }
+      : {}),
+    ...(Array.isArray(obj.badmintonDoubles)
+      ? {
+          badmintonDoubles: (
+            obj.badmintonDoubles as MatchItem['badmintonDoubles']
+          )!.slice(0, 5),
+        }
+      : {}),
+    ...(Array.isArray(obj.tableTennisMatches)
+      ? {
+          tableTennisMatches: (
+            obj.tableTennisMatches as MatchItem['tableTennisMatches']
+          )!.slice(0, 10),
+        }
+      : {}),
+    ...(Array.isArray(obj.futsalGoalScorers)
+      ? {
+          futsalGoalScorers: (
+            obj.futsalGoalScorers as MatchItem['futsalGoalScorers']
+          )!.slice(0, 50),
+        }
+      : {}),
+    ...(typeof obj.isCustom === 'boolean' ? { isCustom: obj.isCustom } : {}),
+  };
+}
+
+function sanitizeResultPayload(raw: unknown): MatchResultPayload | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const allowedStatuses: MatchItem['status'][] = [
+    'Selesai',
+    'Sedang Berlangsung',
+    'Segera',
+  ];
+  const status = allowedStatuses.includes(obj.status as MatchItem['status'])
+    ? (obj.status as MatchItem['status'])
+    : 'Selesai';
+  const winner =
+    typeof obj.winner === 'string' && obj.winner.trim()
+      ? obj.winner.trim().slice(0, 40)
+      : undefined;
+
+  return {
+    status,
+    scoreA: clampScore(obj.scoreA),
+    scoreB: clampScore(obj.scoreB),
+    ...(winner ? { winner } : {}),
+    ...(Array.isArray(obj.sets)
+      ? { sets: (obj.sets as MatchResultPayload['sets'])!.slice(0, 10) }
+      : {}),
+    ...(Array.isArray(obj.badmintonDoubles)
+      ? {
+          badmintonDoubles: (
+            obj.badmintonDoubles as MatchResultPayload['badmintonDoubles']
+          )!.slice(0, 5),
+        }
+      : {}),
+    ...(Array.isArray(obj.tableTennisMatches)
+      ? {
+          tableTennisMatches: (
+            obj.tableTennisMatches as MatchResultPayload['tableTennisMatches']
+          )!.slice(0, 10),
+        }
+      : {}),
+    ...(Array.isArray(obj.futsalGoalScorers)
+      ? {
+          futsalGoalScorers: (
+            obj.futsalGoalScorers as MatchResultPayload['futsalGoalScorers']
+          )!.slice(0, 50),
+        }
+      : {}),
+  };
+}
+
+function sanitizeTeamPhotoItem(raw: unknown): TeamPhotoItem | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const id = sanitizeId(obj.id);
+  const imageUrl = typeof obj.imageUrl === 'string' ? obj.imageUrl.trim() : '';
+  if (!id || !imageUrl) return null;
+
+  const isAllowedUrl =
+    imageUrl.startsWith('/') ||
+    /^data:image\/(webp|jpeg|jpg|png);base64,/i.test(imageUrl);
+  if (!isAllowedUrl || imageUrl.length > 800_000) {
+    return null;
+  }
+
+  const allowedSports: TeamPhotoItem['sport'][] = [
+    'Bulu Tangkis',
+    'Bola Voli',
+    'Tenis Meja',
+    'Futsal Anak',
+  ];
+  const sport = allowedSports.includes(obj.sport as TeamPhotoItem['sport'])
+    ? (obj.sport as TeamPhotoItem['sport'])
+    : 'Bulu Tangkis';
+
+  const cleanCaption =
+    String(obj.caption || 'Skuad resmi kontingen PORDUS 2 Wanajaya.')
+      .trim()
+      .slice(0, 500) || 'Skuad resmi kontingen PORDUS 2 Wanajaya.';
+
+  return {
+    id,
+    sport,
+    category: String(obj.category || 'Putra').trim().slice(0, 64) || 'Putra',
+    rw: String(obj.rw || 'RW 015').trim().slice(0, 40) || 'RW 015',
+    teamName:
+      String(obj.teamName || 'Dusun II Wanajaya').trim().slice(0, 100) ||
+      'Dusun II Wanajaya',
+    caption: cleanCaption.length >= 3 ? cleanCaption : 'Skuad PORDUS 2',
+    imageUrl,
+    ...(typeof obj.size === 'number' && Number.isFinite(obj.size)
+      ? { size: obj.size }
+      : {}),
+    ...(typeof obj.createdAt === 'number' && Number.isFinite(obj.createdAt)
+      ? { createdAt: obj.createdAt }
+      : {}),
+    ...(typeof obj.rosterNote === 'string' && obj.rosterNote.trim()
+      ? { rosterNote: obj.rosterNote.trim().slice(0, 120) }
+      : {}),
+    isCustom: true,
   };
 }
 
 function normalizeMatchesDataset(raw: unknown): MatchesAdminDataset {
   const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const customMatches = Array.isArray(obj.customMatches)
+    ? obj.customMatches
+        .map(sanitizeMatchItem)
+        .filter((m): m is MatchItem => m !== null)
+    : [];
+
+  const defaultMatchOverrides: Record<string, MatchItem> = {};
+  if (obj.defaultMatchOverrides && typeof obj.defaultMatchOverrides === 'object') {
+    for (const [key, val] of Object.entries(
+      obj.defaultMatchOverrides as Record<string, unknown>
+    )) {
+      const sanitized = sanitizeMatchItem(val);
+      if (sanitized) {
+        defaultMatchOverrides[sanitizeId(key) || sanitized.id] = {
+          ...sanitized,
+          isCustom: false,
+        };
+      }
+    }
+  }
+
+  const resultOverrides: Record<string, MatchResultPayload> = {};
+  if (obj.resultOverrides && typeof obj.resultOverrides === 'object') {
+    for (const [key, val] of Object.entries(
+      obj.resultOverrides as Record<string, unknown>
+    )) {
+      const cleanKey = sanitizeId(key);
+      const sanitized = sanitizeResultPayload(val);
+      if (cleanKey && sanitized) {
+        resultOverrides[cleanKey] = sanitized;
+      }
+    }
+  }
+
+  const teamPhotos = Array.isArray(obj.teamPhotos)
+    ? obj.teamPhotos
+        .map(sanitizeTeamPhotoItem)
+        .filter((p): p is TeamPhotoItem => p !== null)
+    : [];
+
   return {
     version: typeof obj.version === 'number' ? obj.version : 1,
     updatedAt: typeof obj.updatedAt === 'string' ? obj.updatedAt : '',
-    customMatches: Array.isArray(obj.customMatches)
-      ? (obj.customMatches as MatchItem[])
-      : [],
-    defaultMatchOverrides:
-      obj.defaultMatchOverrides && typeof obj.defaultMatchOverrides === 'object'
-        ? (obj.defaultMatchOverrides as Record<string, MatchItem>)
-        : {},
-    resultOverrides:
-      obj.resultOverrides && typeof obj.resultOverrides === 'object'
-        ? (obj.resultOverrides as Record<string, MatchResultPayload>)
-        : {},
-    teamPhotos: Array.isArray(obj.teamPhotos)
-      ? (obj.teamPhotos as TeamPhotoItem[]).filter(
-          (p) => p && typeof p.imageUrl === 'string' && p.imageUrl.trim().length > 0
-        )
-      : [],
+    customMatches,
+    defaultMatchOverrides,
+    resultOverrides,
+    teamPhotos,
   };
 }
 
-function readLocalDeletions(): LocalDeletions {
-  if (typeof window === 'undefined') return createEmptyDeletions();
-  try {
-    const raw = window.localStorage.getItem(CACHE_LOCAL_DELETIONS_KEY);
-    if (!raw) return createEmptyDeletions();
-    const parsed = JSON.parse(raw) as Partial<LocalDeletions>;
-    const cutoff = Date.now() - DELETION_TTL_MS;
-    const prune = (rec: unknown): Record<string, number> => {
-      const out: Record<string, number> = {};
-      if (!rec || typeof rec !== 'object') return out;
-      for (const [k, v] of Object.entries(rec as Record<string, unknown>)) {
-        if (typeof v === 'number' && v >= cutoff) {
-          out[k] = v;
-        }
-      }
-      return out;
-    };
-    return {
-      customMatches: prune(parsed.customMatches),
-      resultOverrides: prune(parsed.resultOverrides),
-      teamPhotos: prune(parsed.teamPhotos),
-    };
-  } catch {
-    return createEmptyDeletions();
-  }
-}
-
-function writeLocalDeletions(deletions: LocalDeletions): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(CACHE_LOCAL_DELETIONS_KEY, JSON.stringify(deletions));
-  } catch {
-    // Ignore storage errors
-  }
-}
-
-function markDeletion(
-  bucket: keyof LocalDeletions,
-  id: string,
-  deleted: boolean
-): LocalDeletions {
-  const current = readLocalDeletions();
-  if (deleted) {
-    current[bucket][id] = Date.now();
-  } else {
-    delete current[bucket][id];
-  }
-  writeLocalDeletions(current);
-  return current;
-}
+const BUNDLED_SEED_DATASET = normalizeMatchesDataset(seedDataJson);
+const SEED_CUSTOM_MATCH_MAP = new Map(
+  BUNDLED_SEED_DATASET.customMatches.map((m) => [m.id, m])
+);
+const SEED_RESULT_SET = new Set(
+  Object.keys(BUNDLED_SEED_DATASET.resultOverrides)
+);
+const SEED_PHOTO_MAP = new Map(
+  BUNDLED_SEED_DATASET.teamPhotos.map((p) => [p.id, p])
+);
 
 function openPhotosIdb(): Promise<IDBDatabase | null> {
   if (typeof window === 'undefined' || !('indexedDB' in window)) {
@@ -180,9 +340,9 @@ function openPhotosIdb(): Promise<IDBDatabase | null> {
     try {
       const req = window.indexedDB.open(IDB_NAME, 1);
       req.onupgradeneeded = () => {
-        const db = req.result;
-        if (!db.objectStoreNames.contains(IDB_STORE)) {
-          db.createObjectStore(IDB_STORE);
+        const dbInst = req.result;
+        if (!dbInst.objectStoreNames.contains(IDB_STORE)) {
+          dbInst.createObjectStore(IDB_STORE);
         }
       };
       req.onsuccess = () => resolve(req.result);
@@ -194,11 +354,11 @@ function openPhotosIdb(): Promise<IDBDatabase | null> {
 }
 
 async function readIdbTeamPhotos(): Promise<TeamPhotoItem[] | null> {
-  const db = await openPhotosIdb();
-  if (!db) return null;
+  const idb = await openPhotosIdb();
+  if (!idb) return null;
   return new Promise((resolve) => {
     try {
-      const tx = db.transaction(IDB_STORE, 'readonly');
+      const tx = idb.transaction(IDB_STORE, 'readonly');
       const store = tx.objectStore(IDB_STORE);
       const req = store.get(IDB_PHOTOS_KEY);
       req.onsuccess = () => {
@@ -206,78 +366,64 @@ async function readIdbTeamPhotos(): Promise<TeamPhotoItem[] | null> {
         resolve(Array.isArray(val) ? (val as TeamPhotoItem[]) : null);
       };
       req.onerror = () => resolve(null);
-      tx.oncomplete = () => db.close();
+      tx.oncomplete = () => idb.close();
     } catch {
-      db.close();
+      idb.close();
       resolve(null);
     }
   });
 }
 
 async function writeIdbTeamPhotos(photos: TeamPhotoItem[]): Promise<void> {
-  const db = await openPhotosIdb();
-  if (!db) return;
+  const idb = await openPhotosIdb();
+  if (!idb) return;
   return new Promise((resolve) => {
     try {
-      const tx = db.transaction(IDB_STORE, 'readwrite');
+      const tx = idb.transaction(IDB_STORE, 'readwrite');
       const store = tx.objectStore(IDB_STORE);
       store.put(photos, IDB_PHOTOS_KEY);
       tx.oncomplete = () => {
-        db.close();
+        idb.close();
         resolve();
       };
       tx.onerror = () => {
-        db.close();
+        idb.close();
         resolve();
       };
     } catch {
-      db.close();
+      idb.close();
       resolve();
     }
   });
 }
 
-function readCachedCoreMatchesDataset(): {
-  dataset: MatchesAdminDataset;
-  legacyPhotos: TeamPhotoItem[];
-} | null {
+function readCachedDataset(): MatchesAdminDataset | null {
   if (typeof window === 'undefined') return null;
   try {
-    const raw =
-      window.localStorage.getItem(CACHE_MATCHES_DATASET_KEY) ||
-      window.localStorage.getItem(LEGACY_DATASET_KEY) ||
-      window.localStorage.getItem(LEGACY_DRIVE_DATASET_KEY);
+    const raw = window.localStorage.getItem(CACHE_MATCHES_DATASET_KEY);
     if (!raw) return null;
     const normalized = normalizeMatchesDataset(JSON.parse(raw));
     const rawPhotos = window.localStorage.getItem(CACHE_TEAM_PHOTOS_KEY);
-    let mirrorPhotos: TeamPhotoItem[] = [];
     if (rawPhotos) {
       try {
-        const parsed = JSON.parse(rawPhotos);
-        if (Array.isArray(parsed)) {
-          mirrorPhotos = parsed as TeamPhotoItem[];
+        const parsedPhotos = JSON.parse(rawPhotos);
+        if (Array.isArray(parsedPhotos)) {
+          normalized.teamPhotos = parsedPhotos
+            .map(sanitizeTeamPhotoItem)
+            .filter((p): p is TeamPhotoItem => p !== null);
         }
       } catch {
-        mirrorPhotos = [];
+        // Ignore
       }
     }
-    const legacyPhotos =
-      mirrorPhotos.length > 0 ? mirrorPhotos : normalized.teamPhotos;
-    return {
-      dataset: {
-        ...normalized,
-        teamPhotos: legacyPhotos,
-      },
-      legacyPhotos,
-    };
+    return normalized;
   } catch {
     return null;
   }
 }
 
-function writeCachedMatchesDataset(dataset: MatchesAdminDataset): void {
+function writeCachedDataset(dataset: MatchesAdminDataset): void {
   if (typeof window === 'undefined') return;
-  // Store schedules & results without bloated base64 teamPhotos so localStorage never hits 5MB quota
   const coreOnly: MatchesAdminDataset = {
     version: dataset.version,
     updatedAt: dataset.updatedAt,
@@ -291,11 +437,7 @@ function writeCachedMatchesDataset(dataset: MatchesAdminDataset): void {
   } catch {
     // Ignore storage quota errors
   }
-
-  // Persist teamPhotos in IndexedDB (handles tens of MB reliably)
   void writeIdbTeamPhotos(dataset.teamPhotos);
-
-  // Mirror teamPhotos in localStorage if compact (< 2.2 MB) so instant reloads stay synchronous
   try {
     const serializedPhotos = JSON.stringify(dataset.teamPhotos);
     if (serializedPhotos.length < 2_200_000) {
@@ -312,78 +454,171 @@ function writeCachedMatchesDataset(dataset: MatchesAdminDataset): void {
   }
 }
 
-function datasetHasAnyData(ds: MatchesAdminDataset): boolean {
-  return (
-    ds.customMatches.length > 0 ||
-    Object.keys(ds.defaultMatchOverrides).length > 0 ||
-    Object.keys(ds.resultOverrides).length > 0 ||
-    ds.teamPhotos.length > 0 ||
-    Boolean(ds.updatedAt)
-  );
+function stripUndefinedDeep<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map(stripUndefinedDeep) as unknown as T;
+  }
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v !== undefined) {
+        out[k] = stripUndefinedDeep(v);
+      }
+    }
+    return out as T;
+  }
+  return value;
 }
 
-/**
- * Union-merge fallback server data with richer local data so a degraded 429-fallback
- * container response never wipes out inputs the browser already saved.
- */
-function mergeFallbackDatasets(
-  serverDataset: MatchesAdminDataset,
-  localDataset: MatchesAdminDataset,
-  deletions: LocalDeletions,
-  preferLocal = true
-): MatchesAdminDataset {
-  const customMap = new Map<string, MatchItem>();
-  const primary = preferLocal ? serverDataset : localDataset;
-  const secondary = preferLocal ? localDataset : serverDataset;
-
-  for (const m of primary.customMatches) {
-    if (m?.id && !deletions.customMatches[m.id]) {
-      customMap.set(m.id, m);
-    }
+function toFirestoreMatchDoc(
+  match: MatchItem,
+  uid: string,
+  deleted = false
+): Record<string, unknown> {
+  const sanitized = sanitizeMatchItem(match);
+  if (!sanitized) {
+    throw new Error('Data pertandingan tidak valid.');
   }
-  for (const m of secondary.customMatches) {
-    if (m?.id && !deletions.customMatches[m.id]) {
-      customMap.set(m.id, m);
-    }
-  }
+  return stripUndefinedDeep({
+    id: sanitized.id,
+    sport: sanitized.sport,
+    category: sanitized.category,
+    round: sanitized.round,
+    teamA: sanitized.teamA,
+    teamB: sanitized.teamB,
+    date: sanitized.date,
+    time: sanitized.time,
+    venue: sanitized.venue,
+    status: sanitized.status,
+    ...(sanitized.winner ? { winner: sanitized.winner } : {}),
+    ...(sanitized.sets ? { sets: sanitized.sets } : {}),
+    ...(sanitized.badmintonDoubles
+      ? { badmintonDoubles: sanitized.badmintonDoubles }
+      : {}),
+    ...(sanitized.tableTennisMatches
+      ? { tableTennisMatches: sanitized.tableTennisMatches }
+      : {}),
+    ...(sanitized.futsalGoalScorers
+      ? { futsalGoalScorers: sanitized.futsalGoalScorers }
+      : {}),
+    ...(typeof sanitized.isCustom === 'boolean'
+      ? { isCustom: sanitized.isCustom }
+      : {}),
+    ...(deleted ? { deleted: true } : {}),
+    updatedBy: uid,
+    updatedAt: serverTimestamp(),
+  });
+}
 
-  const defaultMatchOverrides = preferLocal
-    ? { ...serverDataset.defaultMatchOverrides, ...localDataset.defaultMatchOverrides }
-    : { ...localDataset.defaultMatchOverrides, ...serverDataset.defaultMatchOverrides };
-
-  const rawResults = preferLocal
-    ? { ...serverDataset.resultOverrides, ...localDataset.resultOverrides }
-    : { ...localDataset.resultOverrides, ...serverDataset.resultOverrides };
-  const resultOverrides: Record<string, MatchResultPayload> = {};
-  for (const [id, val] of Object.entries(rawResults)) {
-    if (!deletions.resultOverrides[id]) {
-      resultOverrides[id] = val;
-    }
+function toFirestoreResultDoc(
+  matchId: string,
+  result: MatchResultPayload,
+  uid: string,
+  deleted = false
+): Record<string, unknown> {
+  const cleanId = sanitizeId(matchId);
+  const sanitized = sanitizeResultPayload(result);
+  if (!cleanId || !sanitized) {
+    throw new Error('Data hasil pertandingan tidak valid.');
   }
+  return stripUndefinedDeep({
+    matchId: cleanId,
+    status: sanitized.status,
+    scoreA: sanitized.scoreA,
+    scoreB: sanitized.scoreB,
+    ...(sanitized.winner ? { winner: sanitized.winner } : {}),
+    ...(sanitized.sets ? { sets: sanitized.sets } : {}),
+    ...(sanitized.badmintonDoubles
+      ? { badmintonDoubles: sanitized.badmintonDoubles }
+      : {}),
+    ...(sanitized.tableTennisMatches
+      ? { tableTennisMatches: sanitized.tableTennisMatches }
+      : {}),
+    ...(sanitized.futsalGoalScorers
+      ? { futsalGoalScorers: sanitized.futsalGoalScorers }
+      : {}),
+    ...(deleted ? { deleted: true } : {}),
+    updatedBy: uid,
+    updatedAt: serverTimestamp(),
+  });
+}
 
-  const photoMap = new Map<string, TeamPhotoItem>();
-  for (const p of primary.teamPhotos) {
-    if (p?.id && !deletions.teamPhotos[p.id]) {
-      photoMap.set(p.id, p);
-    }
+function toFirestoreTeamPhotoDoc(
+  photo: TeamPhotoItem,
+  uid: string,
+  deleted = false
+): Record<string, unknown> {
+  const sanitized = sanitizeTeamPhotoItem(photo);
+  if (!sanitized) {
+    throw new Error('Data foto tim tidak valid atau melebihi batas ukuran.');
   }
-  for (const p of secondary.teamPhotos) {
-    if (p?.id && !deletions.teamPhotos[p.id]) {
-      photoMap.set(p.id, p);
-    }
-  }
+  return stripUndefinedDeep({
+    id: sanitized.id,
+    sport: sanitized.sport,
+    category: sanitized.category,
+    rw: sanitized.rw,
+    teamName: sanitized.teamName,
+    caption: sanitized.caption,
+    imageUrl: sanitized.imageUrl,
+    ...(sanitized.rosterNote ? { rosterNote: sanitized.rosterNote } : {}),
+    ...(typeof sanitized.size === 'number' ? { size: sanitized.size } : {}),
+    ...(typeof sanitized.createdAt === 'number'
+      ? { createdAt: sanitized.createdAt }
+      : {}),
+    isCustom: true,
+    ...(deleted ? { deleted: true } : {}),
+    updatedBy: uid,
+    updatedAt: serverTimestamp(),
+  });
+}
 
-  const tsServer = Date.parse(serverDataset.updatedAt || '') || 0;
-  const tsLocal = Date.parse(localDataset.updatedAt || '') || 0;
-  const latestTs = Math.max(tsServer, tsLocal);
+function syncResultFromMatchUpdate(
+  match: MatchItem,
+  existingRes: MatchResultPayload
+): MatchResultPayload {
+  const validWinner =
+    existingRes.winner === match.teamA.rw ||
+    existingRes.winner === match.teamB.rw ||
+    existingRes.winner === 'Seri'
+      ? existingRes.winner
+      : undefined;
+
+  let syncedBadminton =
+    match.sport === 'Bulu Tangkis' ? existingRes.badmintonDoubles : undefined;
+  if (
+    match.sport === 'Bulu Tangkis' &&
+    Array.isArray(match.badmintonDoubles) &&
+    Array.isArray(existingRes.badmintonDoubles)
+  ) {
+    syncedBadminton = existingRes.badmintonDoubles.map((partaiRes) => {
+      const schedPartai = match.badmintonDoubles?.find(
+        (p) => p.partai === partaiRes.partai
+      );
+      return {
+        ...partaiRes,
+        pairA: schedPartai?.pairA ?? partaiRes.pairA ?? '',
+        pairB: schedPartai?.pairB ?? partaiRes.pairB ?? '',
+      };
+    });
+  }
 
   return {
-    version: Math.max(serverDataset.version || 1, localDataset.version || 1),
-    updatedAt: latestTs > 0 ? new Date(latestTs).toISOString() : new Date().toISOString(),
-    customMatches: Array.from(customMap.values()),
-    defaultMatchOverrides,
-    resultOverrides,
-    teamPhotos: Array.from(photoMap.values()),
+    status: match.status,
+    scoreA: existingRes.scoreA,
+    scoreB: existingRes.scoreB,
+    ...(validWinner ? { winner: validWinner } : {}),
+    ...(match.sport === 'Bola Voli' && existingRes.sets
+      ? { sets: existingRes.sets }
+      : {}),
+    ...(match.sport === 'Bulu Tangkis' && syncedBadminton
+      ? { badmintonDoubles: syncedBadminton }
+      : {}),
+    ...(match.sport === 'Tenis Meja' && existingRes.tableTennisMatches
+      ? { tableTennisMatches: existingRes.tableTennisMatches }
+      : {}),
+    ...(match.sport === 'Futsal Anak' && existingRes.futsalGoalScorers
+      ? { futsalGoalScorers: existingRes.futsalGoalScorers }
+      : {}),
   };
 }
 
@@ -414,558 +649,539 @@ export function useAdminData(): AdminDataContextValue {
   return ctx;
 }
 
+function getSignedInCloudUid(): { uid?: string; errorMessage?: string } {
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified) {
+    return {
+      errorMessage: `Silakan login menggunakan akun Google Panitia (${BOOTSTRAP_ADMIN_EMAIL}) agar perubahan tersimpan ke Firebase Cloud dan langsung sinkron ke semua perangkat.`,
+    };
+  }
+  return { uid: user.uid };
+}
+
 export default function AdminDataProvider({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const [matchesDataset, setMatchesDataset] = useState<MatchesAdminDataset>(() =>
-    createEmptyMatchesDataset()
+  const [matchesDataset, setMatchesDataset] = useState<MatchesAdminDataset>(
+    () => BUNDLED_SEED_DATASET
   );
+  const [asyncFirestoreError, setAsyncFirestoreError] = useState<Error | null>(null);
 
-  const matchesRef = useRef<MatchesAdminDataset>(matchesDataset);
-  const lastMatchesSigRef = useRef<string>('');
-  const lastMatchesFetchAtRef = useRef<number>(0);
-  const lastMatchesMutationAtRef = useRef<number>(0);
-  const matchesMutationSeqRef = useRef<number>(0);
-  const channelRef = useRef<BroadcastChannel | null>(null);
+  if (asyncFirestoreError) {
+    throw asyncFirestoreError;
+  }
 
-  const applyMatchesDataset = useCallback(
-    (next: MatchesAdminDataset, options?: { broadcast?: boolean }) => {
-      const normalized = normalizeMatchesDataset(next);
-      const sig = JSON.stringify(normalized);
-      if (sig !== lastMatchesSigRef.current) {
-        lastMatchesSigRef.current = sig;
-        matchesRef.current = normalized;
-        setMatchesDataset(normalized);
-        writeCachedMatchesDataset(normalized);
-        if (options?.broadcast && channelRef.current) {
-          try {
-            channelRef.current.postMessage({ type: 'dataset', dataset: normalized });
-          } catch {
-            // Ignore channel postMessage errors
-          }
+  const cloudMatchesRef = useRef<Map<string, FirestoreMatchRecord>>(new Map());
+  const cloudDefaultOverridesRef = useRef<Map<string, MatchItem>>(new Map());
+  const cloudResultsRef = useRef<Map<string, FirestoreResultRecord>>(new Map());
+  const cloudPhotosRef = useRef<Map<string, FirestoreTeamPhotoRecord>>(new Map());
+  const currentDatasetRef = useRef<MatchesAdminDataset>(BUNDLED_SEED_DATASET);
+
+  const rebuildMergedDataset = useCallback(() => {
+    const customMap = new Map<string, MatchItem>();
+    for (const m of BUNDLED_SEED_DATASET.customMatches) {
+      customMap.set(m.id, m);
+    }
+    cloudMatchesRef.current.forEach((docItem, id) => {
+      if (docItem.deleted) {
+        customMap.delete(id);
+      } else {
+        const sanitized = sanitizeMatchItem({ ...docItem, isCustom: true });
+        if (sanitized) {
+          customMap.set(sanitized.id, sanitized);
         }
       }
-    },
-    []
-  );
+    });
 
-  const pushMergedDatasetToServer = useCallback(
-    async (
-      datasetToSync: MatchesAdminDataset,
-      deletions: LocalDeletions,
-      authoritative = false
-    ) => {
-      try {
-        const res = await fetch('/api/admin-data', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'syncDataset',
-            dataset: datasetToSync,
-            deletions,
-            ...(authoritative ? { authoritative: true } : {}),
-          }),
-        });
-        if (!res.ok) return;
-        const json = (await res.json()) as { dataset?: MatchesAdminDataset };
-        if (json?.dataset) {
-          const synced = normalizeMatchesDataset(json.dataset);
-          writeSyncMeta({
-            lastSyncedUpdatedAt: synced.updatedAt,
-            lastSyncedVersion: synced.version || 1,
-            hasUnsyncedEdits: false,
-          });
-          applyMatchesDataset(synced, { broadcast: true });
+    const defaultMatchOverrides: Record<string, MatchItem> = {
+      ...BUNDLED_SEED_DATASET.defaultMatchOverrides,
+    };
+    cloudDefaultOverridesRef.current.forEach((docItem, id) => {
+      defaultMatchOverrides[id] = { ...docItem, isCustom: false };
+    });
+
+    const resultOverrides: Record<string, MatchResultPayload> = {
+      ...BUNDLED_SEED_DATASET.resultOverrides,
+    };
+    cloudResultsRef.current.forEach((docItem, id) => {
+      if (docItem.deleted) {
+        delete resultOverrides[id];
+      } else {
+        const sanitized = sanitizeResultPayload(docItem);
+        if (sanitized) {
+          resultOverrides[id] = sanitized;
         }
-      } catch {
-        // Keep local dataset intact until server becomes reachable
       }
-    },
-    [applyMatchesDataset]
-  );
+    });
 
-  const fetchMatchesDataset = useCallback(
-    async (force = false) => {
-      const now = Date.now();
-      if (!force && now - lastMatchesFetchAtRef.current < 45000) return;
-      if (!force && now - lastMatchesMutationAtRef.current < 10000) return;
-      lastMatchesFetchAtRef.current = now;
-      const startSeq = matchesMutationSeqRef.current;
-
-      try {
-        const refreshParam = force ? '&refresh=1' : '';
-        const res = await fetch(`/api/admin-data?t=${now}${refreshParam}`, {
-          cache: 'no-store',
-        });
-        if (!res.ok) return;
-        const json = (await res.json()) as {
-          dataset?: MatchesAdminDataset;
-          source?: DatasetSource;
-        };
-        if (startSeq !== matchesMutationSeqRef.current) return;
-        if (json?.dataset) {
-          const incoming = normalizeMatchesDataset(json.dataset);
-          const current = matchesRef.current;
-          const deletions = readLocalDeletions();
-          const meta = readSyncMeta();
-
-          if (!datasetHasAnyData(current)) {
-            applyMatchesDataset(incoming);
-            writeSyncMeta({
-              lastSyncedUpdatedAt: incoming.updatedAt,
-              lastSyncedVersion: incoming.version || 1,
-              hasUnsyncedEdits: false,
-            });
-            return;
-          }
-
-          const tsIncoming = Date.parse(incoming.updatedAt || '') || 0;
-          const tsCurrent = Date.parse(current.updatedAt || '') || 0;
-          const tsLastSynced = Date.parse(meta.lastSyncedUpdatedAt || '') || 0;
-          const verIncoming = incoming.version || 1;
-          const verCurrent = current.version || 1;
-
-          const serverRegressed =
-            (tsLastSynced > 0 && tsIncoming < tsLastSynced) ||
-            (meta.lastSyncedVersion > 0 && verIncoming < meta.lastSyncedVersion);
-          const localIsNewer =
-            meta.hasUnsyncedEdits ||
-            serverRegressed ||
-            tsCurrent > tsIncoming ||
-            (tsCurrent === tsIncoming && verCurrent > verIncoming);
-
-          if (serverRegressed) {
-            applyMatchesDataset(current);
-            void pushMergedDatasetToServer(current, deletions, true);
-            return;
-          }
-
-          if (localIsNewer || json.source === 'fallback') {
-            const merged = mergeFallbackDatasets(incoming, current, deletions, true);
-            applyMatchesDataset(merged);
-            void pushMergedDatasetToServer(merged, deletions, false);
-            return;
-          }
-
-          if (
-            Date.now() - lastMatchesMutationAtRef.current >= 10000 &&
-            (tsIncoming > tsCurrent || verIncoming > verCurrent)
-          ) {
-            const recentDeletions: LocalDeletions = {
-              customMatches: {},
-              resultOverrides: {},
-              teamPhotos: {},
-            };
-            for (const [id, deletedAt] of Object.entries(deletions.customMatches)) {
-              if (deletedAt > tsIncoming) recentDeletions.customMatches[id] = deletedAt;
-            }
-            for (const [id, deletedAt] of Object.entries(deletions.resultOverrides)) {
-              if (deletedAt > tsIncoming) recentDeletions.resultOverrides[id] = deletedAt;
-            }
-            for (const [id, deletedAt] of Object.entries(deletions.teamPhotos)) {
-              if (deletedAt > tsIncoming) recentDeletions.teamPhotos[id] = deletedAt;
-            }
-
-            const filteredIncoming: MatchesAdminDataset = {
-              ...incoming,
-              customMatches: incoming.customMatches.filter(
-                (m) => !recentDeletions.customMatches[m.id]
-              ),
-              resultOverrides: Object.fromEntries(
-                Object.entries(incoming.resultOverrides).filter(
-                  ([id]) => !recentDeletions.resultOverrides[id]
-                )
-              ),
-              teamPhotos: incoming.teamPhotos.filter(
-                (p) => !recentDeletions.teamPhotos[p.id]
-              ),
-            };
-            applyMatchesDataset(filteredIncoming);
-            writeSyncMeta({
-              lastSyncedUpdatedAt: incoming.updatedAt,
-              lastSyncedVersion: incoming.version || 1,
-              hasUnsyncedEdits: false,
-            });
-          }
+    const photoMap = new Map<string, TeamPhotoItem>();
+    for (const p of BUNDLED_SEED_DATASET.teamPhotos) {
+      photoMap.set(p.id, p);
+    }
+    cloudPhotosRef.current.forEach((docItem, id) => {
+      if (docItem.deleted) {
+        photoMap.delete(id);
+      } else {
+        const sanitized = sanitizeTeamPhotoItem(docItem);
+        if (sanitized) {
+          photoMap.set(sanitized.id, sanitized);
         }
-      } catch {
-        // Keep current cached dataset if offline
       }
-    },
-    [applyMatchesDataset, pushMergedDatasetToServer]
-  );
+    });
+
+    const next: MatchesAdminDataset = {
+      version: BUNDLED_SEED_DATASET.version,
+      updatedAt: new Date().toISOString(),
+      customMatches: Array.from(customMap.values()),
+      defaultMatchOverrides,
+      resultOverrides,
+      teamPhotos: Array.from(photoMap.values()),
+    };
+
+    currentDatasetRef.current = next;
+    setMatchesDataset(next);
+    writeCachedDataset(next);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
 
-    if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
-      try {
-        const ch = new BroadcastChannel(BROADCAST_CHANNEL_NAME);
-        channelRef.current = ch;
-        ch.onmessage = (event) => {
-          const msg = event.data as { type?: string; dataset?: MatchesAdminDataset } | null;
-          if (msg?.type === 'dataset' && msg.dataset) {
-            applyMatchesDataset(msg.dataset);
-          }
-        };
-      } catch {
-        // Ignore BroadcastChannel errors
-      }
-    }
-
-    const bootstrap = async () => {
-      await Promise.resolve();
-      if (cancelled) return;
-      const cachedCore = readCachedCoreMatchesDataset();
+    const hydrateCache = async () => {
+      const cached = readCachedDataset();
       const idbPhotos = await readIdbTeamPhotos();
       if (cancelled) return;
-
-      if (cachedCore || (idbPhotos && idbPhotos.length > 0)) {
-        const initialCached: MatchesAdminDataset = {
-          ...(cachedCore?.dataset ?? createEmptyMatchesDataset()),
+      if (cached) {
+        const withPhotos: MatchesAdminDataset = {
+          ...cached,
           teamPhotos:
             idbPhotos && idbPhotos.length > 0
               ? idbPhotos
-              : cachedCore?.legacyPhotos ?? [],
+              : cached.teamPhotos.length > 0
+                ? cached.teamPhotos
+                : BUNDLED_SEED_DATASET.teamPhotos,
         };
-        applyMatchesDataset(initialCached);
-      }
-      await fetchMatchesDataset(false);
-    };
-
-    void bootstrap();
-
-    const handleFocusOrVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        void fetchMatchesDataset(false);
+        currentDatasetRef.current = withPhotos;
+        setMatchesDataset(withPhotos);
       }
     };
+    void hydrateCache();
 
-    window.addEventListener('focus', handleFocusOrVisibility);
-    document.addEventListener('visibilitychange', handleFocusOrVisibility);
-    const intervalId = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        void fetchMatchesDataset(false);
+    const handleListenerError = (path: string) => (err: unknown) => {
+      if (cancelled) return;
+      try {
+        handleFirestoreError(err, OperationType.LIST, path);
+      } catch (wrapped) {
+        if (isPermissionDeniedError(err) || isQuotaExceededError(err)) {
+          setAsyncFirestoreError(
+            wrapped instanceof Error ? wrapped : new Error(String(wrapped))
+          );
+        }
       }
-    }, 90000);
+    };
+
+    const unsubMatches = onSnapshot(
+      query(collection(db, 'matches'), limit(200)),
+      (snap) => {
+        if (cancelled) return;
+        const map = new Map<string, FirestoreMatchRecord>();
+        snap.forEach((docSnap) => {
+          const data = docSnap.data() as Record<string, unknown>;
+          if (data.deleted === true) {
+            map.set(docSnap.id, {
+              ...(sanitizeMatchItem({ ...data, id: docSnap.id }) ?? {
+                id: docSnap.id,
+                sport: 'Bulu Tangkis',
+                category: 'Dewasa',
+                round: 'Penyisihan',
+                teamA: { rw: 'RW 015' },
+                teamB: { rw: 'RW 016' },
+                date: '-',
+                time: '-',
+                venue: 'SOR RW 017',
+                status: 'Segera',
+              }),
+              deleted: true,
+            });
+          } else {
+            const sanitized = sanitizeMatchItem({ ...data, id: docSnap.id });
+            if (sanitized) {
+              map.set(docSnap.id, { ...sanitized, isCustom: true });
+            }
+          }
+        });
+        cloudMatchesRef.current = map;
+        rebuildMergedDataset();
+      },
+      handleListenerError('matches')
+    );
+
+    const unsubDefaultOverrides = onSnapshot(
+      query(collection(db, 'defaultMatchOverrides'), limit(200)),
+      (snap) => {
+        if (cancelled) return;
+        const map = new Map<string, MatchItem>();
+        snap.forEach((docSnap) => {
+          const data = docSnap.data() as Record<string, unknown>;
+          if (data.deleted !== true) {
+            const sanitized = sanitizeMatchItem({ ...data, id: docSnap.id });
+            if (sanitized) {
+              map.set(docSnap.id, { ...sanitized, isCustom: false });
+            }
+          }
+        });
+        cloudDefaultOverridesRef.current = map;
+        rebuildMergedDataset();
+      },
+      handleListenerError('defaultMatchOverrides')
+    );
+
+    const unsubResults = onSnapshot(
+      query(collection(db, 'resultOverrides'), limit(200)),
+      (snap) => {
+        if (cancelled) return;
+        const map = new Map<string, FirestoreResultRecord>();
+        snap.forEach((docSnap) => {
+          const data = docSnap.data() as Record<string, unknown>;
+          if (data.deleted === true) {
+            map.set(docSnap.id, {
+              matchId: docSnap.id,
+              status: 'Segera',
+              scoreA: 0,
+              scoreB: 0,
+              deleted: true,
+            });
+          } else {
+            const sanitized = sanitizeResultPayload(data);
+            if (sanitized) {
+              map.set(docSnap.id, { matchId: docSnap.id, ...sanitized });
+            }
+          }
+        });
+        cloudResultsRef.current = map;
+        rebuildMergedDataset();
+      },
+      handleListenerError('resultOverrides')
+    );
+
+    const unsubPhotos = onSnapshot(
+      query(collection(db, 'teamPhotos'), limit(100)),
+      (snap) => {
+        if (cancelled) return;
+        const map = new Map<string, FirestoreTeamPhotoRecord>();
+        snap.forEach((docSnap) => {
+          const data = docSnap.data() as Record<string, unknown>;
+          if (data.deleted === true) {
+            map.set(docSnap.id, {
+              id: docSnap.id,
+              sport: 'Bola Voli',
+              category: 'Putra',
+              rw: 'RW 015',
+              teamName: 'Dusun II Wanajaya',
+              caption: 'deleted',
+              imageUrl: '/deleted',
+              deleted: true,
+            });
+          } else {
+            const sanitized = sanitizeTeamPhotoItem({ ...data, id: docSnap.id });
+            if (sanitized) {
+              map.set(docSnap.id, sanitized);
+            }
+          }
+        });
+        cloudPhotosRef.current = map;
+        rebuildMergedDataset();
+      },
+      handleListenerError('teamPhotos')
+    );
 
     return () => {
       cancelled = true;
-      window.removeEventListener('focus', handleFocusOrVisibility);
-      document.removeEventListener('visibilitychange', handleFocusOrVisibility);
-      window.clearInterval(intervalId);
-      if (channelRef.current) {
-        channelRef.current.close();
-        channelRef.current = null;
-      }
+      unsubMatches();
+      unsubDefaultOverrides();
+      unsubResults();
+      unsubPhotos();
     };
-  }, [applyMatchesDataset, fetchMatchesDataset]);
+  }, [rebuildMergedDataset]);
 
-  const mutateMatches = useCallback(
-    async (
-      payload: Record<string, unknown>,
-      optimisticUpdater: (prev: MatchesAdminDataset) => MatchesAdminDataset,
-      deletionAction?: { bucket: keyof LocalDeletions; id: string; deleted: boolean }
-    ): Promise<CloudWriteResult> => {
-      const prevSnapshot = matchesRef.current;
-      const prevMeta = readSyncMeta();
-      const mySeq = ++matchesMutationSeqRef.current;
-      const prevTs = Date.parse(prevSnapshot.updatedAt || '') || 0;
-      const nextTs = Math.max(Date.now(), prevTs + 1);
-      const optimisticNext: MatchesAdminDataset = {
-        ...optimisticUpdater(prevSnapshot),
-        version: Math.max(1, prevSnapshot.version || 1) + 1,
-        updatedAt: new Date(nextTs).toISOString(),
-      };
-      lastMatchesMutationAtRef.current = Date.now();
-      const updatedDeletions = deletionAction
-        ? markDeletion(deletionAction.bucket, deletionAction.id, deletionAction.deleted)
-        : readLocalDeletions();
-
-      writeSyncMeta({
-        ...prevMeta,
-        hasUnsyncedEdits: true,
-      });
-      applyMatchesDataset(optimisticNext, { broadcast: true });
-
-      try {
-        const res = await fetch('/api/admin-data', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-        if (!res.ok) {
-          if (deletionAction) {
-            markDeletion(deletionAction.bucket, deletionAction.id, !deletionAction.deleted);
-          }
-          writeSyncMeta(prevMeta);
-          if (matchesMutationSeqRef.current === mySeq) {
-            applyMatchesDataset(prevSnapshot, { broadcast: true });
-          }
-          const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+  const mapWriteException = useCallback(
+    (error: unknown, operation: OperationType, path: string): CloudWriteResult => {
+      if (isPermissionDeniedError(error)) {
+        try {
+          handleFirestoreError(error, operation, path);
+        } catch {
           return {
             syncedToCloud: false,
-            errorMessage: errJson.error || 'Gagal menyimpan data ke server.',
+            errorMessage: `Izin database ditolak. Pastikan Anda login menggunakan Google Panitia (${BOOTSTRAP_ADMIN_EMAIL}).`,
           };
         }
-        const json = (await res.json()) as {
-          dataset?: MatchesAdminDataset;
-          source?: DatasetSource;
-        };
-        if (json?.dataset && matchesMutationSeqRef.current === mySeq) {
-          const incoming = normalizeMatchesDataset(json.dataset);
-          if (json.source === 'local') {
-            applyMatchesDataset(incoming, { broadcast: true });
-            writeSyncMeta({
-              lastSyncedUpdatedAt: incoming.updatedAt,
-              lastSyncedVersion: incoming.version || 1,
-              hasUnsyncedEdits: false,
-            });
-          } else {
-            const merged = mergeFallbackDatasets(
-              incoming,
-              optimisticNext,
-              updatedDeletions,
-              true
-            );
-            applyMatchesDataset(merged, { broadcast: true });
-            writeSyncMeta({
-              lastSyncedUpdatedAt: merged.updatedAt,
-              lastSyncedVersion: merged.version || 1,
-              hasUnsyncedEdits: false,
-            });
-          }
-        }
-        lastMatchesMutationAtRef.current = Date.now();
-        return { syncedToCloud: true };
-      } catch {
-        if (deletionAction) {
-          markDeletion(deletionAction.bucket, deletionAction.id, !deletionAction.deleted);
-        }
-        writeSyncMeta(prevMeta);
-        if (matchesMutationSeqRef.current === mySeq) {
-          applyMatchesDataset(prevSnapshot, { broadcast: true });
-        }
+      }
+      if (isQuotaExceededError(error)) {
         return {
           syncedToCloud: false,
-          errorMessage: 'Koneksi ke server gagal. Perubahan tidak tersimpan.',
+          errorMessage:
+            'Kuota harian gratis Firestore hari ini habis dan akan reset otomatis besok.',
         };
       }
+      return {
+        syncedToCloud: false,
+        errorMessage:
+          error instanceof Error
+            ? error.message
+            : 'Gagal menyimpan data ke Firebase Cloud.',
+      };
     },
-    [applyMatchesDataset]
+    []
   );
 
   const saveCustomMatch = useCallback(
-    (match: MatchItem) => {
-      return mutateMatches(
-        { action: 'saveCustomMatch', match },
-        (prev) => ({
-          ...prev,
-          customMatches: [
-            ...prev.customMatches.filter((m) => m.id !== match.id),
-            { ...match, isCustom: true },
-          ],
-        }),
-        { bucket: 'customMatches', id: match.id, deleted: false }
-      );
+    async (match: MatchItem): Promise<CloudWriteResult> => {
+      const authCheck = getSignedInCloudUid();
+      if (!authCheck.uid) {
+        return { syncedToCloud: false, errorMessage: authCheck.errorMessage };
+      }
+      const cleanId = sanitizeId(match.id);
+      const path = `matches/${cleanId}`;
+      try {
+        const payload = toFirestoreMatchDoc(
+          { ...match, id: cleanId, isCustom: true },
+          authCheck.uid,
+          false
+        );
+        await setDoc(doc(db, 'matches', cleanId), payload);
+        return { syncedToCloud: true };
+      } catch (error) {
+        return mapWriteException(error, OperationType.WRITE, path);
+      }
     },
-    [mutateMatches]
+    [mapWriteException]
   );
 
   const updateMatchSchedule = useCallback(
-    (match: MatchItem) => {
-      return mutateMatches(
-        { action: 'updateMatchSchedule', match },
-        (prev) => {
-          const cleanId = String(match.id)
-            .replace(/[^a-zA-Z0-9_-]/g, '')
-            .slice(0, 128);
-          const normalized: MatchItem = { ...match, id: cleanId };
-          let nextCustom = prev.customMatches;
-          const nextDefaultOverrides = { ...prev.defaultMatchOverrides };
+    async (match: MatchItem): Promise<CloudWriteResult> => {
+      const authCheck = getSignedInCloudUid();
+      if (!authCheck.uid) {
+        return { syncedToCloud: false, errorMessage: authCheck.errorMessage };
+      }
+      const cleanId = sanitizeId(match.id);
+      const targetCol = match.isCustom ? 'matches' : 'defaultMatchOverrides';
+      const path = `${targetCol}/${cleanId}`;
+      try {
+        const batch = writeBatch(db);
+        const matchPayload = toFirestoreMatchDoc(
+          { ...match, id: cleanId, isCustom: Boolean(match.isCustom) },
+          authCheck.uid,
+          false
+        );
+        batch.set(doc(db, targetCol, cleanId), matchPayload);
 
-          if (normalized.isCustom) {
-            const exists = prev.customMatches.some((m) => m.id === cleanId);
-            nextCustom = exists
-              ? prev.customMatches.map((m) => (m.id === cleanId ? normalized : m))
-              : [...prev.customMatches, normalized];
-          } else {
-            nextDefaultOverrides[cleanId] = { ...normalized, isCustom: false };
-          }
-
-          const nextResultOverrides = { ...prev.resultOverrides };
-          if (nextResultOverrides[cleanId]) {
-            const existingRes = nextResultOverrides[cleanId];
-            const validWinner =
-              existingRes.winner === normalized.teamA.rw ||
-              existingRes.winner === normalized.teamB.rw ||
-              existingRes.winner === 'Seri'
-                ? existingRes.winner
-                : undefined;
-            let syncedBadminton =
-              normalized.sport === 'Bulu Tangkis' ? existingRes.badmintonDoubles : undefined;
-            if (
-              normalized.sport === 'Bulu Tangkis' &&
-              Array.isArray(normalized.badmintonDoubles) &&
-              Array.isArray(existingRes.badmintonDoubles)
-            ) {
-              syncedBadminton = existingRes.badmintonDoubles.map((partaiRes) => {
-                const schedPartai = normalized.badmintonDoubles?.find(
-                  (p) => p.partai === partaiRes.partai
-                );
-                return {
-                  ...partaiRes,
-                  pairA: schedPartai?.pairA ?? partaiRes.pairA ?? '',
-                  pairB: schedPartai?.pairB ?? partaiRes.pairB ?? '',
-                };
-              });
-            }
-            nextResultOverrides[cleanId] = {
-              status: normalized.status,
-              scoreA: existingRes.scoreA,
-              scoreB: existingRes.scoreB,
-              ...(validWinner ? { winner: validWinner } : {}),
-              ...(normalized.sport === 'Bola Voli' && existingRes.sets
-                ? { sets: existingRes.sets }
-                : {}),
-              ...(normalized.sport === 'Bulu Tangkis' && syncedBadminton
-                ? { badmintonDoubles: syncedBadminton }
-                : {}),
-              ...(normalized.sport === 'Tenis Meja' && existingRes.tableTennisMatches
-                ? { tableTennisMatches: existingRes.tableTennisMatches }
-                : {}),
-              ...(normalized.sport === 'Futsal Anak' && existingRes.futsalGoalScorers
-                ? { futsalGoalScorers: existingRes.futsalGoalScorers }
-                : {}),
-            };
-          }
-
-          return {
-            ...prev,
-            customMatches: nextCustom,
-            defaultMatchOverrides: nextDefaultOverrides,
-            resultOverrides: nextResultOverrides,
-          };
+        const existingRes = currentDatasetRef.current.resultOverrides[cleanId];
+        if (existingRes) {
+          const syncedRes = syncResultFromMatchUpdate(match, existingRes);
+          batch.set(
+            doc(db, 'resultOverrides', cleanId),
+            toFirestoreResultDoc(cleanId, syncedRes, authCheck.uid, false)
+          );
         }
-      );
+
+        await batch.commit();
+        return { syncedToCloud: true };
+      } catch (error) {
+        return mapWriteException(error, OperationType.WRITE, path);
+      }
     },
-    [mutateMatches]
+    [mapWriteException]
   );
 
   const removeCustomMatch = useCallback(
-    (match: MatchItem) => {
-      return mutateMatches(
-        { action: 'removeCustomMatch', matchId: match.id },
-        (prev) => {
-          const nextResultOverrides = { ...prev.resultOverrides };
-          delete nextResultOverrides[match.id];
-          return {
-            ...prev,
-            customMatches: prev.customMatches.filter((m) => m.id !== match.id),
-            resultOverrides: nextResultOverrides,
-          };
-        },
-        { bucket: 'customMatches', id: match.id, deleted: true }
-      );
+    async (match: MatchItem): Promise<CloudWriteResult> => {
+      const authCheck = getSignedInCloudUid();
+      if (!authCheck.uid) {
+        return { syncedToCloud: false, errorMessage: authCheck.errorMessage };
+      }
+      const cleanId = sanitizeId(match.id);
+      const path = `matches/${cleanId}`;
+      try {
+        const batch = writeBatch(db);
+        if (SEED_CUSTOM_MATCH_MAP.has(cleanId)) {
+          batch.set(
+            doc(db, 'matches', cleanId),
+            toFirestoreMatchDoc(
+              { ...match, id: cleanId, isCustom: true },
+              authCheck.uid,
+              true
+            )
+          );
+        } else {
+          batch.delete(doc(db, 'matches', cleanId));
+        }
+
+        if (SEED_RESULT_SET.has(cleanId)) {
+          batch.set(
+            doc(db, 'resultOverrides', cleanId),
+            toFirestoreResultDoc(
+              cleanId,
+              { status: 'Segera', scoreA: 0, scoreB: 0 },
+              authCheck.uid,
+              true
+            )
+          );
+        } else if (cloudResultsRef.current.has(cleanId)) {
+          batch.delete(doc(db, 'resultOverrides', cleanId));
+        }
+
+        await batch.commit();
+        return { syncedToCloud: true };
+      } catch (error) {
+        return mapWriteException(error, OperationType.DELETE, path);
+      }
     },
-    [mutateMatches]
+    [mapWriteException]
   );
 
   const saveMatchResult = useCallback(
-    (match: MatchItem, result: MatchResultPayload) => {
-      return mutateMatches(
-        { action: 'saveMatchResult', matchId: match.id, result },
-        (prev) => ({
-          ...prev,
-          resultOverrides: {
-            ...prev.resultOverrides,
-            [match.id]: result,
-          },
-        }),
-        { bucket: 'resultOverrides', id: match.id, deleted: false }
-      );
+    async (
+      match: MatchItem,
+      result: MatchResultPayload
+    ): Promise<CloudWriteResult> => {
+      const authCheck = getSignedInCloudUid();
+      if (!authCheck.uid) {
+        return { syncedToCloud: false, errorMessage: authCheck.errorMessage };
+      }
+      const cleanId = sanitizeId(match.id);
+      const path = `resultOverrides/${cleanId}`;
+      try {
+        const payload = toFirestoreResultDoc(cleanId, result, authCheck.uid, false);
+        await setDoc(doc(db, 'resultOverrides', cleanId), payload);
+        return { syncedToCloud: true };
+      } catch (error) {
+        return mapWriteException(error, OperationType.WRITE, path);
+      }
     },
-    [mutateMatches]
+    [mapWriteException]
   );
 
   const removeMatchResult = useCallback(
-    (match: MatchItem) => {
-      return mutateMatches(
-        { action: 'removeMatchResult', matchId: match.id },
-        (prev) => {
-          const nextResults = { ...prev.resultOverrides };
-          delete nextResults[match.id];
-          return {
-            ...prev,
-            resultOverrides: nextResults,
-          };
-        },
-        { bucket: 'resultOverrides', id: match.id, deleted: true }
-      );
+    async (match: MatchItem): Promise<CloudWriteResult> => {
+      const authCheck = getSignedInCloudUid();
+      if (!authCheck.uid) {
+        return { syncedToCloud: false, errorMessage: authCheck.errorMessage };
+      }
+      const cleanId = sanitizeId(match.id);
+      const path = `resultOverrides/${cleanId}`;
+      try {
+        if (SEED_RESULT_SET.has(cleanId)) {
+          await setDoc(
+            doc(db, 'resultOverrides', cleanId),
+            toFirestoreResultDoc(
+              cleanId,
+              { status: 'Segera', scoreA: 0, scoreB: 0 },
+              authCheck.uid,
+              true
+            )
+          );
+        } else {
+          await deleteDoc(doc(db, 'resultOverrides', cleanId));
+        }
+        return { syncedToCloud: true };
+      } catch (error) {
+        return mapWriteException(error, OperationType.DELETE, path);
+      }
     },
-    [mutateMatches]
+    [mapWriteException]
   );
 
   const saveTeamPhoto = useCallback(
-    (photo: TeamPhotoItem) => {
-      const rawClean = String(photo.id).replace(/[^a-zA-Z0-9_-]/g, '');
+    async (photo: TeamPhotoItem): Promise<CloudWriteResult> => {
+      const authCheck = getSignedInCloudUid();
+      if (!authCheck.uid) {
+        return { syncedToCloud: false, errorMessage: authCheck.errorMessage };
+      }
+      const rawClean = sanitizeId(photo.id);
       const cleanId = (
         rawClean.startsWith('teamphoto-') ? rawClean : `teamphoto-${rawClean}`
       ).slice(0, 128);
-      const normalizedPhoto: TeamPhotoItem = {
-        ...photo,
-        id: cleanId,
-        isCustom: true,
-      };
-      return mutateMatches(
-        { action: 'saveTeamPhoto', photo: normalizedPhoto },
-        (prev) => ({
-          ...prev,
-          teamPhotos: [
-            normalizedPhoto,
-            ...prev.teamPhotos.filter((p) => p.id !== normalizedPhoto.id),
-          ],
-        }),
-        { bucket: 'teamPhotos', id: normalizedPhoto.id, deleted: false }
-      );
+      const path = `teamPhotos/${cleanId}`;
+      try {
+        const payload = toFirestoreTeamPhotoDoc(
+          { ...photo, id: cleanId, isCustom: true },
+          authCheck.uid,
+          false
+        );
+        await setDoc(doc(db, 'teamPhotos', cleanId), payload);
+        return { syncedToCloud: true };
+      } catch (error) {
+        return mapWriteException(error, OperationType.WRITE, path);
+      }
     },
-    [mutateMatches]
+    [mapWriteException]
   );
 
   const removeTeamPhoto = useCallback(
-    (photoId: string) => {
-      const prefixedId = photoId.startsWith('teamphoto-')
-        ? photoId
-        : `teamphoto-${photoId}`;
-      return mutateMatches(
-        { action: 'removeTeamPhoto', photoId },
-        (prev) => ({
-          ...prev,
-          teamPhotos: prev.teamPhotos.filter(
-            (p) => p.id !== photoId && p.id !== prefixedId
-          ),
-        }),
-        { bucket: 'teamPhotos', id: prefixedId, deleted: true }
-      );
+    async (photoId: string): Promise<CloudWriteResult> => {
+      const authCheck = getSignedInCloudUid();
+      if (!authCheck.uid) {
+        return { syncedToCloud: false, errorMessage: authCheck.errorMessage };
+      }
+      const cleanRaw = sanitizeId(photoId);
+      const prefixedId = (
+        cleanRaw.startsWith('teamphoto-') ? cleanRaw : `teamphoto-${cleanRaw}`
+      ).slice(0, 128);
+      const seedPhoto =
+        SEED_PHOTO_MAP.get(cleanRaw) || SEED_PHOTO_MAP.get(prefixedId);
+      const targetId = seedPhoto ? seedPhoto.id : prefixedId;
+      const path = `teamPhotos/${targetId}`;
+      try {
+        if (seedPhoto) {
+          await setDoc(
+            doc(db, 'teamPhotos', targetId),
+            toFirestoreTeamPhotoDoc(
+              {
+                ...seedPhoto,
+                caption: 'deleted',
+                imageUrl: '/deleted',
+              },
+              authCheck.uid,
+              true
+            )
+          );
+        } else {
+          await deleteDoc(doc(db, 'teamPhotos', targetId));
+        }
+        return { syncedToCloud: true };
+      } catch (error) {
+        return mapWriteException(error, OperationType.DELETE, path);
+      }
     },
-    [mutateMatches]
+    [mapWriteException]
   );
 
-  const contextValue: AdminDataContextValue = {
-    customMatches: matchesDataset.customMatches,
-    defaultMatchOverrides: matchesDataset.defaultMatchOverrides,
-    resultOverrides: matchesDataset.resultOverrides,
-    customTeamPhotos: matchesDataset.teamPhotos,
-    saveCustomMatch,
-    updateMatchSchedule,
-    removeCustomMatch,
-    saveMatchResult,
-    removeMatchResult,
-    saveTeamPhoto,
-    removeTeamPhoto,
-  };
+  const contextValue = useMemo<AdminDataContextValue>(
+    () => ({
+      customMatches: matchesDataset.customMatches,
+      defaultMatchOverrides: matchesDataset.defaultMatchOverrides,
+      resultOverrides: matchesDataset.resultOverrides,
+      customTeamPhotos: matchesDataset.teamPhotos,
+      saveCustomMatch,
+      updateMatchSchedule,
+      removeCustomMatch,
+      saveMatchResult,
+      removeMatchResult,
+      saveTeamPhoto,
+      removeTeamPhoto,
+    }),
+    [
+      matchesDataset,
+      saveCustomMatch,
+      updateMatchSchedule,
+      removeCustomMatch,
+      saveMatchResult,
+      removeMatchResult,
+      saveTeamPhoto,
+      removeTeamPhoto,
+    ]
+  );
 
   return (
     <AdminDataContext.Provider value={contextValue}>

@@ -27,7 +27,7 @@ export const metadata: Metadata = {
 export default function RootLayout({children}: {children: React.ReactNode}) {
   return (
     <html lang="id" className={`${plusJakartaSans.variable} font-sans dark`}>
-      <body className="min-h-screen bg-[#070913] text-slate-100 antialiased selection:bg-cyan-500/30 selection:text-cyan-200 overflow-x-hidden" suppressHydrationWarning>
+      <body className="min-h-screen bg-[#070913] text-slate-100 antialiased selection:bg-cyan-500/30 selection:text-cyan-200 overflow-x-clip" suppressHydrationWarning>
         {children}
       </body>
     </html>

@@ -1,10 +1,32 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import commentsSeedJson from '@/data/comments-seed.json';
+import {
+  BOOTSTRAP_ADMIN_EMAIL,
+  OperationType,
+  auth,
+  db,
+  handleFirestoreError,
+  isPermissionDeniedError,
+  isQuotaExceededError,
+} from '@/lib/firebase';
 
-const CACHE_COMMENTS_KEY = 'pordus2_cache_comments_v1';
-const COMMENTS_UPDATED_EVENT = 'pordus2:comments-updated';
-let commentsMutationSeq = 0;
+const CACHE_COMMENTS_KEY = 'pordus2_cache_comments_v2';
 
 export interface CloudWriteResult {
   syncedToCloud: boolean;
@@ -21,13 +43,66 @@ export interface TournamentComment {
   createdAt: number;
 }
 
+function sanitizeId(raw: unknown): string {
+  return String(raw || '')
+    .replace(/[^a-zA-Z0-9_-]/g, '')
+    .slice(0, 128);
+}
+
+function parseCreatedAtMs(raw: unknown): number {
+  if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {
+    return raw;
+  }
+  if (
+    raw &&
+    typeof raw === 'object' &&
+    'toMillis' in raw &&
+    typeof (raw as { toMillis?: unknown }).toMillis === 'function'
+  ) {
+    return (raw as { toMillis: () => number }).toMillis();
+  }
+  return Date.now();
+}
+
+function normalizeComment(raw: unknown, fallbackId?: string): TournamentComment | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const id = sanitizeId(obj.id || fallbackId);
+  const name = String(obj.name || '').trim().slice(0, 80);
+  const message = String(obj.message || '').trim().slice(0, 500);
+  if (!id || name.length < 2 || message.length < 3) return null;
+
+  const parentId = obj.parentId ? sanitizeId(obj.parentId) : '';
+  const rw =
+    String(obj.rw || 'Umum / Warga').trim().slice(0, 32) || 'Umum / Warga';
+
+  return {
+    id,
+    ...(parentId ? { parentId } : {}),
+    name,
+    rw,
+    message,
+    createdAt: parseCreatedAtMs(obj.createdAt),
+  };
+}
+
+const SEED_COMMENTS: TournamentComment[] = Array.isArray(commentsSeedJson.comments)
+  ? commentsSeedJson.comments
+      .map((c) => normalizeComment(c))
+      .filter((c): c is TournamentComment => c !== null)
+  : [];
+
 function readCachedComments(): TournamentComment[] {
   if (typeof window === 'undefined') return [];
   try {
     const raw = window.localStorage.getItem(CACHE_COMMENTS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as TournamentComment[]) : [];
+    return Array.isArray(parsed)
+      ? parsed
+          .map((c) => normalizeComment(c))
+          .filter((c): c is TournamentComment => c !== null)
+      : [];
   } catch {
     return [];
   }
@@ -42,118 +117,65 @@ function writeCachedComments(list: TournamentComment[]): void {
   }
 }
 
-function sanitizeCommentDoc(comment: TournamentComment): {
-  id: string;
-  name: string;
-  rw: string;
-  message: string;
-  createdAt: number;
-  parentId?: string;
-} {
-  const cleanId = String(comment.id).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
-  const cleanParentId = comment.parentId
-    ? String(comment.parentId).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128)
-    : '';
-
-  return {
-    id: cleanId,
-    name: String(comment.name).trim().slice(0, 80),
-    rw: String(comment.rw).trim().slice(0, 32) || 'Umum / Warga',
-    message: String(comment.message).trim().slice(0, 500),
-    createdAt: Number(comment.createdAt) > 0 ? Number(comment.createdAt) : Date.now(),
-    ...(cleanParentId ? { parentId: cleanParentId } : {}),
-  };
-}
-
 export function useCommentsSync() {
-  const [comments, setComments] = useState<TournamentComment[]>([]);
+  const [comments, setComments] = useState<TournamentComment[]>(() => SEED_COMMENTS);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string>('');
-
-  const loadComments = useCallback(async (isInitial = false) => {
-    const startSeq = commentsMutationSeq;
-    try {
-      const res = await fetch('/api/comments', { cache: 'no-store' });
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
-      const data = (await res.json()) as {
-        comments?: TournamentComment[];
-        deletedIds?: string[];
-      };
-      if (startSeq !== commentsMutationSeq) return;
-
-      const serverList = Array.isArray(data.comments) ? data.comments : [];
-      const deletedSet = new Set(Array.isArray(data.deletedIds) ? data.deletedIds : []);
-      const localCached = readCachedComments();
-
-      // Merge local cached comments that haven't been deleted (helps across hot reloads)
-      const mergedMap = new Map<string, TournamentComment>();
-      localCached.forEach((c) => {
-        if (c?.id && !deletedSet.has(c.id)) {
-          mergedMap.set(c.id, c);
-        }
-      });
-      serverList.forEach((c) => {
-        if (c?.id && !deletedSet.has(c.id)) {
-          mergedMap.set(c.id, c);
-        }
-      });
-
-      const merged = Array.from(mergedMap.values())
-        .filter((c) => c.name.trim().length > 0 && c.message.trim().length > 0)
-        .sort((a, b) => b.createdAt - a.createdAt);
-
-      setComments(merged);
-      writeCachedComments(merged);
-      setLoadError('');
-    } catch {
-      const cached = readCachedComments();
-      if (cached.length > 0) {
-        setComments(cached);
-        setLoadError('');
-      } else if (isInitial) {
-        setLoadError('');
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
 
-    const bootstrap = async () => {
-      await Promise.resolve();
+    void Promise.resolve().then(() => {
       if (cancelled) return;
       const cached = readCachedComments();
       if (cached.length > 0) {
         setComments(cached);
         setIsLoading(false);
       }
-      await loadComments(true);
-    };
+    });
 
-    void bootstrap();
+    const q = query(
+      collection(db, 'comments'),
+      orderBy('createdAt', 'desc'),
+      limit(150)
+    );
 
-    const handleUpdated = () => {
-      const cached = readCachedComments();
-      setComments(cached);
-      void loadComments(false);
-    };
-    window.addEventListener(COMMENTS_UPDATED_EVENT, handleUpdated);
-    const intervalId = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        void loadComments(false);
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        if (cancelled) return;
+        const map = new Map<string, TournamentComment>();
+        SEED_COMMENTS.forEach((c) => map.set(c.id, c));
+        snapshot.forEach((docSnap) => {
+          const item = normalizeComment(docSnap.data(), docSnap.id);
+          if (item) {
+            map.set(item.id, item);
+          }
+        });
+        const merged = Array.from(map.values()).sort(
+          (a, b) => b.createdAt - a.createdAt
+        );
+        setComments(merged);
+        writeCachedComments(merged);
+        setLoadError('');
+        setIsLoading(false);
+      },
+      (error) => {
+        if (cancelled) return;
+        setIsLoading(false);
+        try {
+          handleFirestoreError(error, OperationType.LIST, 'comments');
+        } catch {
+          setLoadError('Gagal memuat komentar secara real-time.');
+        }
       }
-    }, 300000);
+    );
 
     return () => {
       cancelled = true;
-      window.removeEventListener(COMMENTS_UPDATED_EVENT, handleUpdated);
-      window.clearInterval(intervalId);
+      unsubscribe();
     };
-  }, [loadComments]);
+  }, []);
 
   return { comments, isLoading, loadError };
 }
@@ -161,42 +183,54 @@ export function useCommentsSync() {
 export async function saveComment(
   comment: TournamentComment
 ): Promise<CloudWriteResult> {
-  const sanitized = sanitizeCommentDoc(comment);
-  const mySeq = ++commentsMutationSeq;
+  const cleanId = sanitizeId(comment.id);
+  const cleanParentId = comment.parentId ? sanitizeId(comment.parentId) : '';
+  const name = String(comment.name || '').trim().slice(0, 80);
+  const rw =
+    String(comment.rw || 'Umum / Warga').trim().slice(0, 32) || 'Umum / Warga';
+  const message = String(comment.message || '').trim().slice(0, 500);
 
-  // Optimistic local update
-  const prevCached = readCachedComments();
-  const current = prevCached.filter((c) => c.id !== sanitized.id);
-  const nextLocal = [sanitized, ...current].sort((a, b) => b.createdAt - a.createdAt);
-  writeCachedComments(nextLocal);
+  if (!cleanId || name.length < 2 || message.length < 3 || rw.length < 2) {
+    return {
+      syncedToCloud: false,
+      errorMessage: 'Nama (min. 2 huruf) dan komentar (min. 3 huruf) wajib diisi.',
+    };
+  }
 
+  const payload: Record<string, unknown> = {
+    id: cleanId,
+    name,
+    rw,
+    message,
+    createdAt: serverTimestamp(),
+    ...(cleanParentId ? { parentId: cleanParentId } : {}),
+    ...(auth.currentUser?.uid ? { authorUid: auth.currentUser.uid } : {}),
+  };
+
+  const path = `comments/${cleanId}`;
   try {
-    const res = await fetch('/api/comments', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(sanitized),
-    });
-    if (!res.ok) {
-      if (commentsMutationSeq === mySeq) {
-        writeCachedComments(prevCached);
+    await setDoc(doc(db, 'comments', cleanId), payload);
+    return { syncedToCloud: true };
+  } catch (error) {
+    if (isPermissionDeniedError(error)) {
+      try {
+        handleFirestoreError(error, OperationType.CREATE, path);
+      } catch {
+        return {
+          syncedToCloud: false,
+          errorMessage: 'Komentar ditolak oleh aturan keamanan database.',
+        };
       }
-      const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+    }
+    if (isQuotaExceededError(error)) {
       return {
         syncedToCloud: false,
-        errorMessage: errJson.error || 'Gagal mengirim komentar ke server.',
+        errorMessage: 'Kuota harian database tercapai. Silakan coba lagi besok.',
       };
-    }
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new Event(COMMENTS_UPDATED_EVENT));
-    }
-    return { syncedToCloud: true };
-  } catch {
-    if (commentsMutationSeq === mySeq) {
-      writeCachedComments(prevCached);
     }
     return {
       syncedToCloud: false,
-      errorMessage: 'Gagal terhubung ke server. Komentar belum tersimpan.',
+      errorMessage: 'Gagal mengirim komentar ke database cloud.',
     };
   }
 }
@@ -204,39 +238,53 @@ export async function saveComment(
 export async function removeComment(
   commentId: string
 ): Promise<CloudWriteResult> {
-  const mySeq = ++commentsMutationSeq;
-  const prevCached = readCachedComments();
-  const current = prevCached.filter(
-    (c) => c.id !== commentId && c.parentId !== commentId
-  );
-  writeCachedComments(current);
+  const cleanId = sanitizeId(commentId);
+  if (!cleanId) {
+    return { syncedToCloud: false, errorMessage: 'ID komentar tidak valid.' };
+  }
 
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified) {
+    return {
+      syncedToCloud: false,
+      errorMessage: `Login Google Panitia (${BOOTSTRAP_ADMIN_EMAIL}) diperlukan untuk menghapus komentar.`,
+    };
+  }
+
+  const path = `comments/${cleanId}`;
   try {
-    const res = await fetch(
-      `/api/comments?id=${encodeURIComponent(commentId)}`,
-      { method: 'DELETE' }
+    const repliesSnap = await getDocs(
+      query(
+        collection(db, 'comments'),
+        where('parentId', '==', cleanId),
+        limit(100)
+      )
     );
-    if (!res.ok) {
-      if (commentsMutationSeq === mySeq) {
-        writeCachedComments(prevCached);
-      }
-      const errJson = (await res.json().catch(() => ({}))) as { error?: string };
-      return {
-        syncedToCloud: false,
-        errorMessage: errJson.error || 'Gagal menghapus komentar.',
-      };
-    }
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new Event(COMMENTS_UPDATED_EVENT));
+    if (repliesSnap.empty) {
+      await deleteDoc(doc(db, 'comments', cleanId));
+    } else {
+      const batch = writeBatch(db);
+      batch.delete(doc(db, 'comments', cleanId));
+      repliesSnap.forEach((replyDoc) => {
+        batch.delete(replyDoc.ref);
+      });
+      await batch.commit();
     }
     return { syncedToCloud: true };
-  } catch {
-    if (commentsMutationSeq === mySeq) {
-      writeCachedComments(prevCached);
+  } catch (error) {
+    if (isPermissionDeniedError(error)) {
+      try {
+        handleFirestoreError(error, OperationType.DELETE, path);
+      } catch {
+        return {
+          syncedToCloud: false,
+          errorMessage: `Hanya akun Google Panitia (${BOOTSTRAP_ADMIN_EMAIL}) yang dapat menghapus komentar.`,
+        };
+      }
     }
     return {
       syncedToCloud: false,
-      errorMessage: 'Gagal terhubung ke server. Komentar gagal dihapus.',
+      errorMessage: 'Gagal menghapus komentar dari database cloud.',
     };
   }
 }

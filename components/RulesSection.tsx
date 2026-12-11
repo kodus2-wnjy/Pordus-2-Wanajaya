@@ -43,7 +43,7 @@ export default function RulesSection() {
 
   return (
     <section id="peraturan" className="py-8 md:py-12 relative">
-      <div className="max-w-5xl mx-auto px-3 sm:px-6 lg:px-8">
+      <div className="max-w-5xl mx-auto px-3.5 sm:px-6 lg:px-8">
 
         {/* Header */}
         <div className="text-center max-w-3xl mx-auto mb-7 sm:mb-10">

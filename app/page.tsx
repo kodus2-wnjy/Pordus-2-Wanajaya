@@ -17,6 +17,7 @@ import AdminLoginModal from '@/components/AdminLoginModal';
 import TeamPhotoEditModal, { TeamPhotoEditTarget } from '@/components/TeamPhotoEditModal';
 import MobileBottomNav from '@/components/MobileBottomNav';
 import AdminDataProvider from '@/components/AdminDataProvider';
+import FirestoreErrorBoundary from '@/components/FirestoreErrorBoundary';
 import { useAdminAuth } from '@/lib/adminAuth';
 
 function HomePageContent() {
@@ -26,7 +27,15 @@ function HomePageContent() {
   const [adminPanel, setAdminPanel] = useState<'none' | 'jadwal' | 'edit-jadwal' | 'hasil'>('none');
   const [photoEditModalOpen, setPhotoEditModalOpen] = useState(false);
   const [photoEditTarget, setPhotoEditTarget] = useState<TeamPhotoEditTarget | null>(null);
-  const { isAdmin, login, logout } = useAdminAuth();
+  const [cloudAuthNotice, setCloudAuthNotice] = useState('');
+  const {
+    isAdmin,
+    isCloudAdmin,
+    authReady,
+    signInWithGoogleAdmin,
+    login,
+    logout,
+  } = useAdminAuth();
 
   const scrollToSection = (sectionId: string) => {
     const el = document.getElementById(sectionId);
@@ -69,16 +78,26 @@ function HomePageContent() {
   };
 
   const handleLoginSuccess = () => {
+    setCloudAuthNotice('');
     if (pendingAdminAction) {
       handleOpenAdminAction(pendingAdminAction);
     }
     setPendingAdminAction(null);
   };
 
+  const handleConnectGoogleAdmin = async () => {
+    setCloudAuthNotice('');
+    const res = await signInWithGoogleAdmin();
+    if (!res.ok && res.errorMessage) {
+      setCloudAuthNotice(res.errorMessage);
+    }
+  };
+
   const handleLogoutAdmin = () => {
     setAdminPanel('none');
     setPhotoEditModalOpen(false);
-    logout();
+    setCloudAuthNotice('');
+    void logout();
   };
 
   const loginModalSubtitle =
@@ -117,6 +136,24 @@ function HomePageContent() {
         onOpenAdminAction={handleOpenAdminAction}
         onLogoutAdmin={handleLogoutAdmin}
       />
+
+      {authReady && isAdmin && !isCloudAdmin && (
+        <div className="bg-amber-500/15 border-b border-amber-400/30 px-3.5 sm:px-6 py-2.5">
+          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-amber-100">
+            <span>
+              {cloudAuthNotice ||
+                'Hubungkan akun Google Panitia (dusun2.wanajaya@gmail.com) agar input Anda tersimpan ke Firebase Cloud dan langsung terlihat di semua perangkat.'}
+            </span>
+            <button
+              type="button"
+              onClick={handleConnectGoogleAdmin}
+              className="shrink-0 min-h-[38px] px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 font-bold text-xs cursor-pointer"
+            >
+              Hubungkan Google Panitia
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Main Content */}
       <main className="flex-1">
@@ -186,6 +223,7 @@ function HomePageContent() {
           setPendingAdminAction(null);
         }}
         onLogin={login}
+        onGoogleLogin={signInWithGoogleAdmin}
         onSuccess={handleLoginSuccess}
         subtitle={loginModalSubtitle}
       />
@@ -207,8 +245,10 @@ function HomePageContent() {
 
 export default function HomePage() {
   return (
-    <AdminDataProvider>
-      <HomePageContent />
-    </AdminDataProvider>
+    <FirestoreErrorBoundary>
+      <AdminDataProvider>
+        <HomePageContent />
+      </AdminDataProvider>
+    </FirestoreErrorBoundary>
   );
 }

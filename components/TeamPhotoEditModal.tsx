@@ -71,29 +71,41 @@ async function compressImageFile(file: File): Promise<{ dataUrl: string; size: n
       el.src = objectUrl;
     });
 
-    const maxDim = 1200;
-    const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
-    const targetW = Math.max(1, Math.round(img.width * scale));
-    const targetH = Math.max(1, Math.round(img.height * scale));
+    const attempts: Array<{ maxDim: number; quality: number }> = [
+      { maxDim: 1080, quality: 0.78 },
+      { maxDim: 1080, quality: 0.64 },
+      { maxDim: 860, quality: 0.62 },
+      { maxDim: 720, quality: 0.52 },
+      { maxDim: 600, quality: 0.45 },
+    ];
 
-    const canvas = document.createElement('canvas');
-    canvas.width = targetW;
-    canvas.height = targetH;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      throw new Error('Browser tidak mendukung pemrosesan gambar.');
-    }
-    ctx.drawImage(img, 0, 0, targetW, targetH);
+    let dataUrl = '';
+    for (const attempt of attempts) {
+      const scale = Math.min(
+        1,
+        attempt.maxDim / Math.max(img.width || 1, img.height || 1)
+      );
+      const targetW = Math.max(1, Math.round(img.width * scale));
+      const targetH = Math.max(1, Math.round(img.height * scale));
 
-    let dataUrl = canvas.toDataURL('image/jpeg', 0.80);
-    if (dataUrl.length > 550_000) {
-      dataUrl = canvas.toDataURL('image/jpeg', 0.68);
+      const canvas = document.createElement('canvas');
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        throw new Error('Browser tidak mendukung pemrosesan gambar.');
+      }
+      ctx.drawImage(img, 0, 0, targetW, targetH);
+      dataUrl = canvas.toDataURL('image/jpeg', attempt.quality);
+      if (dataUrl.length <= 750_000) {
+        break;
+      }
     }
-    if (dataUrl.length > 850_000) {
-      dataUrl = canvas.toDataURL('image/jpeg', 0.56);
-    }
-    if (dataUrl.length > 1_800_000) {
-      throw new Error('Ukuran gambar terlalu besar setelah dikompresi. Gunakan foto yang lebih kecil.');
+
+    if (!dataUrl || dataUrl.length > 780_000) {
+      throw new Error(
+        'Ukuran gambar masih terlalu besar untuk sinkronisasi cloud. Gunakan foto beresolusi lebih kecil.'
+      );
     }
 
     return {

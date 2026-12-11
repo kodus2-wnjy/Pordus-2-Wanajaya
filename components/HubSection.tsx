@@ -1086,7 +1086,7 @@ export default function HubSection({
 
   return (
     <section id="jadwal" className="py-8 md:py-12 relative">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8">
         
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto mb-7 sm:mb-10">
@@ -1681,11 +1681,11 @@ export default function HubSection({
 
                             {/* Set 1, Set 2, Set 3 Breakdown for Bola Voli in Hasil Pertandingan */}
                             {activeTab === 'hasil' && match.sets && match.sets.length > 0 && (
-                              <div className="grid grid-cols-3 gap-2.5 mt-3 pt-3 border-t border-white/10">
+                              <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5 mt-3 pt-3 border-t border-white/10">
                                 {match.sets.map((s) => (
                                   <div
                                     key={s.set}
-                                    className="rounded-xl bg-white/[0.04] border border-white/10 py-2 px-3 text-center"
+                                    className="rounded-xl bg-white/[0.04] border border-white/10 py-2 px-1.5 sm:px-3 text-center"
                                   >
                                     <span className="block text-[10px] font-semibold uppercase tracking-wider text-cyan-300">
                                       Set {s.set}
@@ -1936,7 +1936,7 @@ export default function HubSection({
                         Klasemen otomatis diperbarui saat hasil pertandingan diinput (Menang 3 poin, Seri 1 poin, Kalah 0 poin).
                       </p>
                     </div>
-                    <div className="flex items-center gap-2 overflow-x-auto pb-1.5 sm:pb-0 flex-nowrap sm:flex-wrap">
+                    <div className="flex items-center gap-2 overflow-x-auto pb-1.5 sm:pb-0 flex-nowrap sm:flex-wrap [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
                       {klasemenFilterOptions.map((opt) => (
                         <button
                           key={opt}
@@ -2158,9 +2158,11 @@ export default function HubSection({
                                     <Shield className="w-4 h-4 text-slate-400" />
                                   </div>
                                 )}
-                                <div>
-                                  <span>{rw.rw}</span>
-                                  <span className="text-xs text-slate-400 font-normal ml-2">({rw.rwName})</span>
+                                <div className="min-w-0">
+                                  <span className="whitespace-nowrap">{rw.rw}</span>
+                                  <span className="text-[11px] sm:text-xs text-slate-400 font-normal block sm:inline sm:ml-2">
+                                    ({rw.rwName})
+                                  </span>
                                 </div>
                               </div>
                             </td>
@@ -2370,7 +2372,7 @@ export default function HubSection({
                         Otomatis mengikuti jadwal dan hasil terbaru Bola Voli Putra, Bulu Tangkis, dan Tenis Meja di SOR RW 017.
                       </p>
                     </div>
-                    <div className="flex items-center gap-2 overflow-x-auto pb-1.5 sm:pb-0 flex-nowrap sm:flex-wrap">
+                    <div className="flex items-center gap-2 overflow-x-auto pb-1.5 sm:pb-0 flex-nowrap sm:flex-wrap [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
                       {bracketOptions.map((opt) => (
                         <button
                           key={opt}
@@ -2491,7 +2493,7 @@ export default function HubSection({
                                 key={m.id}
                                 className="p-5 rounded-2xl bg-gradient-to-b from-amber-500/10 to-transparent border border-amber-400/30 space-y-3.5 shadow-xl"
                               >
-                                <div className="flex items-center justify-between gap-2 text-xs font-bold text-amber-300">
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-amber-300">
                                   <div className="flex items-center gap-2">
                                     <Trophy className="w-4 h-4 text-amber-400 shrink-0" />
                                     <span>Perebutan Juara 1 &amp; Piala Bergilir</span>

@@ -54,7 +54,7 @@ const COMMITTEE_MEMBERS: CommitteeMember[] = [
 export default function CommitteeStructure() {
   return (
     <section id="pengurus" className="py-8 md:py-12 relative">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8">
         <div className="glass-card rounded-3xl border border-white/15 p-4 sm:p-10">
           {/* Header */}
           <div className="text-center max-w-2xl mx-auto">

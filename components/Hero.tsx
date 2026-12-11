@@ -11,7 +11,7 @@ interface HeroProps {
 
 export default function Hero({ onOpenSchedule, onOpenResults }: HeroProps) {
   return (
-    <section id="beranda" className="relative pt-4 pb-6 md:pt-10 md:pb-12 overflow-hidden">
+    <section id="beranda" className="relative pt-4 pb-6 md:pt-10 md:pb-12 overflow-x-clip">
       {/* Ambient Glassmorphic Background Orbs */}
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] md:w-[900px] h-[350px] md:h-[500px] bg-gradient-to-tr from-cyan-600/20 via-teal-500/15 to-emerald-500/20 rounded-full blur-[120px] pointer-events-none -z-10" />
       <div className="absolute top-10 left-10 w-72 h-72 bg-blue-600/15 rounded-full blur-[90px] pointer-events-none -z-10" />

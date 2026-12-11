@@ -1,0 +1,250 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'dusun2.wanajaya@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidSport(sport) {
+      return sport in ['Bulu Tangkis', 'Bola Voli', 'Tenis Meja', 'Futsal Anak'];
+    }
+
+    function isValidMatchStatus(status) {
+      return status in ['Selesai', 'Sedang Berlangsung', 'Segera'];
+    }
+
+    function isValidMatchTeam(team) {
+      return team is map &&
+        team.keys().hasAll(['rw']) &&
+        team.keys().hasOnly(['rw', 'name', 'logo', 'score']) &&
+        team.rw is string && team.rw.size() >= 1 && team.rw.size() <= 40 &&
+        (!('name' in team) || (team.name is string && team.name.size() <= 100)) &&
+        (!('logo' in team) || (team.logo is string && team.logo.size() <= 300)) &&
+        (!('score' in team) || (team.score is number && team.score >= 0 && team.score <= 999));
+    }
+
+    function isValidOptionalMatchDetails(data) {
+      return (!('winner' in data) || (data.winner is string && data.winner.size() <= 40)) &&
+        (!('sets' in data) || (data.sets is list && data.sets.size() <= 10)) &&
+        (!('badmintonDoubles' in data) || (data.badmintonDoubles is list && data.badmintonDoubles.size() <= 5)) &&
+        (!('tableTennisMatches' in data) || (data.tableTennisMatches is list && data.tableTennisMatches.size() <= 10)) &&
+        (!('futsalGoalScorers' in data) || (data.futsalGoalScorers is list && data.futsalGoalScorers.size() <= 50));
+    }
+
+    function isValidMatchDoc(data, docId) {
+      return data.keys().hasAll(['id', 'sport', 'category', 'round', 'teamA', 'teamB', 'date', 'time', 'venue', 'status', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'sport', 'category', 'round', 'teamA', 'teamB',
+          'date', 'time', 'venue', 'status', 'winner',
+          'sets', 'badmintonDoubles', 'tableTennisMatches', 'futsalGoalScorers',
+          'isCustom', 'deleted', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.id == docId &&
+        isValidId(data.id) &&
+        isValidSport(data.sport) &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 64 &&
+        data.round is string && data.round.size() >= 1 && data.round.size() <= 64 &&
+        isValidMatchTeam(data.teamA) &&
+        isValidMatchTeam(data.teamB) &&
+        data.date is string && data.date.size() >= 1 && data.date.size() <= 80 &&
+        data.time is string && data.time.size() >= 1 && data.time.size() <= 40 &&
+        data.venue is string && data.venue.size() >= 1 && data.venue.size() <= 120 &&
+        isValidMatchStatus(data.status) &&
+        isValidOptionalMatchDetails(data) &&
+        (!('isCustom' in data) || data.isCustom is bool) &&
+        (!('deleted' in data) || data.deleted is bool) &&
+        data.updatedBy is string && data.updatedBy == request.auth.uid && data.updatedBy.size() <= 128 &&
+        data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidResultOverrideDoc(data, docId) {
+      return data.keys().hasAll(['matchId', 'status', 'scoreA', 'scoreB', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'matchId', 'status', 'scoreA', 'scoreB', 'winner',
+          'sets', 'badmintonDoubles', 'tableTennisMatches', 'futsalGoalScorers',
+          'deleted', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.matchId == docId &&
+        isValidId(data.matchId) &&
+        isValidMatchStatus(data.status) &&
+        data.scoreA is number && data.scoreA >= 0 && data.scoreA <= 999 &&
+        data.scoreB is number && data.scoreB >= 0 && data.scoreB <= 999 &&
+        isValidOptionalMatchDetails(data) &&
+        (!('deleted' in data) || data.deleted is bool) &&
+        data.updatedBy is string && data.updatedBy == request.auth.uid && data.updatedBy.size() <= 128 &&
+        data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidTeamPhotoDoc(data, docId) {
+      return data.keys().hasAll(['id', 'sport', 'category', 'rw', 'teamName', 'caption', 'imageUrl', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'sport', 'category', 'rw', 'teamName', 'caption', 'imageUrl',
+          'rosterNote', 'size', 'createdAt', 'isCustom', 'deleted', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.id == docId &&
+        isValidId(data.id) &&
+        isValidSport(data.sport) &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 64 &&
+        data.rw is string && data.rw.size() >= 1 && data.rw.size() <= 40 &&
+        data.teamName is string && data.teamName.size() >= 1 && data.teamName.size() <= 100 &&
+        data.caption is string && data.caption.size() >= 3 && data.caption.size() <= 500 &&
+        data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 800000 &&
+        (data.imageUrl.matches('^/.*') || data.imageUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,.*')) &&
+        (!('rosterNote' in data) || (data.rosterNote is string && data.rosterNote.size() <= 120)) &&
+        (!('size' in data) || (data.size is number && data.size >= 0 && data.size <= 2000000)) &&
+        (!('createdAt' in data) || (data.createdAt is number && data.createdAt >= 0)) &&
+        (!('isCustom' in data) || data.isCustom is bool) &&
+        (!('deleted' in data) || data.deleted is bool) &&
+        data.updatedBy is string && data.updatedBy == request.auth.uid && data.updatedBy.size() <= 128 &&
+        data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidCommentDoc(data, docId) {
+      return data.keys().hasAll(['id', 'name', 'rw', 'message', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'parentId', 'name', 'rw', 'message', 'authorUid', 'createdAt']) &&
+        data.id == docId &&
+        isValidId(data.id) &&
+        (!('parentId' in data) || isValidId(data.parentId)) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+        data.rw is string && data.rw.size() >= 2 && data.rw.size() <= 32 &&
+        data.message is string && data.message.size() >= 3 && data.message.size() <= 500 &&
+        (!('authorUid' in data) || (isSignedIn() && data.authorUid is string && data.authorUid == request.auth.uid && data.authorUid.size() <= 128)) &&
+        data.createdAt is timestamp && data.createdAt == request.time;
+    }
+
+    function isValidAdminDocCreate(data, docId) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'role', 'createdAt']) &&
+        data.uid == docId &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.role == 'admin' &&
+        data.createdAt is timestamp && data.createdAt == request.time;
+    }
+
+    function isValidAdminDocUpdate(data, docId) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'role', 'createdAt']) &&
+        data.uid == docId &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.role == 'admin' &&
+        data.createdAt == existing().createdAt;
+    }
+
+    // Connection check doc
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    // Admin registry (PII restricted)
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isBootstrapAdmin() || (isVerifiedUser() && request.auth.uid == uid));
+      allow list: if isBootstrapAdmin();
+      allow create: if isValidId(uid) && isBootstrapAdmin() && isValidAdminDocCreate(incoming(), uid);
+      allow update: if isValidId(uid) && isBootstrapAdmin() && isValidAdminDocUpdate(incoming(), uid) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role']);
+      allow delete: if isValidId(uid) && isBootstrapAdmin();
+    }
+
+    // Custom matches & tombstones (public tournament read, admin write)
+    match /matches/{matchId} {
+      allow get: if isValidId(matchId);
+      allow list: if request.query.limit != null && request.query.limit <= 250;
+      allow create: if isValidId(matchId) && isValidMatchDoc(incoming(), matchId) && isAdmin();
+      allow update: if isValidId(matchId) && isValidMatchDoc(incoming(), matchId) && isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'sport', 'category', 'round', 'teamA', 'teamB',
+          'date', 'time', 'venue', 'status', 'winner',
+          'sets', 'badmintonDoubles', 'tableTennisMatches', 'futsalGoalScorers',
+          'isCustom', 'deleted', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isValidId(matchId) && isAdmin();
+    }
+
+    // Built-in default match schedule overrides
+    match /defaultMatchOverrides/{matchId} {
+      allow get: if isValidId(matchId);
+      allow list: if request.query.limit != null && request.query.limit <= 250;
+      allow create: if isValidId(matchId) && isValidMatchDoc(incoming(), matchId) && isAdmin();
+      allow update: if isValidId(matchId) && isValidMatchDoc(incoming(), matchId) && isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'sport', 'category', 'round', 'teamA', 'teamB',
+          'date', 'time', 'venue', 'status', 'winner',
+          'sets', 'badmintonDoubles', 'tableTennisMatches', 'futsalGoalScorers',
+          'isCustom', 'deleted', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isValidId(matchId) && isAdmin();
+    }
+
+    // Official match result overrides & reset tombstones
+    match /resultOverrides/{matchId} {
+      allow get: if isValidId(matchId);
+      allow list: if request.query.limit != null && request.query.limit <= 250;
+      allow create: if isValidId(matchId) && isValidResultOverrideDoc(incoming(), matchId) && isAdmin();
+      allow update: if isValidId(matchId) && isValidResultOverrideDoc(incoming(), matchId) && isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'scoreA', 'scoreB', 'winner',
+          'sets', 'badmintonDoubles', 'tableTennisMatches', 'futsalGoalScorers',
+          'deleted', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isValidId(matchId) && isAdmin();
+    }
+
+    // Team photos overrides & reset tombstones
+    match /teamPhotos/{photoId} {
+      allow get: if isValidId(photoId);
+      allow list: if request.query.limit != null && request.query.limit <= 250;
+      allow create: if isValidId(photoId) && isValidTeamPhotoDoc(incoming(), photoId) && isAdmin();
+      allow update: if isValidId(photoId) && isValidTeamPhotoDoc(incoming(), photoId) && isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'sport', 'category', 'rw', 'teamName', 'caption', 'imageUrl',
+          'rosterNote', 'size', 'createdAt', 'isCustom', 'deleted', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isValidId(photoId) && isAdmin();
+    }
+
+    // Public comments (strictly validated public create, admin delete)
+    match /comments/{commentId} {
+      allow get: if isValidId(commentId);
+      allow list: if request.query.limit != null && request.query.limit <= 250;
+      allow create: if isValidId(commentId) && isValidCommentDoc(incoming(), commentId);
+      allow update: if false;
+      allow delete: if isValidId(commentId) && isAdmin();
+    }
+  }
+}

@@ -1,12 +1,24 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Lock, LogIn, Eye, EyeOff, AlertCircle, X, ShieldCheck } from 'lucide-react';
+import {
+  Lock,
+  LogIn,
+  Eye,
+  EyeOff,
+  AlertCircle,
+  X,
+  ShieldCheck,
+  Loader2,
+  Cloud,
+} from 'lucide-react';
+import type { GoogleAdminSignInResult } from '@/lib/adminAuth';
 
 interface AdminLoginModalProps {
   isOpen: boolean;
   onClose: () => void;
   onLogin: (username: string, password: string) => boolean;
+  onGoogleLogin?: () => Promise<GoogleAdminSignInResult>;
   onSuccess?: () => void;
   subtitle?: string;
 }
@@ -15,12 +27,14 @@ export default function AdminLoginModal({
   isOpen,
   onClose,
   onLogin,
+  onGoogleLogin,
   onSuccess,
-  subtitle = 'Masuk sebagai panitia admin untuk mengelola input & edit jadwal dan hasil pertandingan.',
+  subtitle = 'Masuk sebagai panitia admin untuk mengelola input & edit jadwal, hasil pertandingan, dan foto tim.',
 }: AdminLoginModalProps) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
   useEffect(() => {
@@ -35,6 +49,25 @@ export default function AdminLoginModal({
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
+
+  const handleGoogleSignIn = async () => {
+    if (!onGoogleLogin || isGoogleLoading) return;
+    setErrorMessage('');
+    setIsGoogleLoading(true);
+    const res = await onGoogleLogin();
+    setIsGoogleLoading(false);
+    if (!res.ok) {
+      setErrorMessage(
+        res.errorMessage || 'Gagal login menggunakan akun Google Panitia.'
+      );
+      return;
+    }
+    setUsername('');
+    setPassword('');
+    setShowPassword(false);
+    onClose();
+    onSuccess?.();
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,7 +119,10 @@ export default function AdminLoginModal({
             <span className="text-xs font-semibold text-cyan-400 tracking-wide">
               Akses Panitia Turnamen
             </span>
-            <h3 id="admin-login-title" className="text-xl font-extrabold text-white tracking-tight">
+            <h3
+              id="admin-login-title"
+              className="text-xl font-extrabold text-white tracking-tight"
+            >
               Login Admin
             </h3>
           </div>
@@ -106,9 +142,46 @@ export default function AdminLoginModal({
           </div>
         )}
 
+        {onGoogleLogin && (
+          <div className="mb-5">
+            <button
+              type="button"
+              onClick={handleGoogleSignIn}
+              disabled={isGoogleLoading}
+              className="w-full min-h-[46px] px-4 py-3 rounded-xl bg-gradient-to-r from-cyan-400 via-teal-300 to-emerald-400 text-slate-950 font-bold text-xs sm:text-sm shadow-lg hover:shadow-[0_0_24px_rgba(34,211,238,0.35)] active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+            >
+              {isGoogleLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Menghubungkan Google Panitia...</span>
+                </>
+              ) : (
+                <>
+                  <Cloud className="w-4 h-4" />
+                  <span>Masuk dengan Google Panitia</span>
+                </>
+              )}
+            </button>
+            <p className="mt-2 text-[11px] text-cyan-200/80 leading-relaxed text-center">
+              Direkomendasikan untuk menyimpan jadwal, skor, dan foto tim langsung ke Firebase Cloud agar sinkron di semua perangkat.
+            </p>
+
+            <div className="relative my-5 flex items-center">
+              <div className="flex-grow border-t border-white/10" />
+              <span className="mx-3 text-[11px] font-medium text-slate-400">
+                atau login manual panitia
+              </span>
+              <div className="flex-grow border-t border-white/10" />
+            </div>
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="admin-username" className="block text-xs font-semibold text-slate-200 mb-2">
+            <label
+              htmlFor="admin-username"
+              className="block text-xs font-semibold text-slate-200 mb-2"
+            >
               Username
             </label>
             <input
@@ -124,7 +197,10 @@ export default function AdminLoginModal({
           </div>
 
           <div>
-            <label htmlFor="admin-password" className="block text-xs font-semibold text-slate-200 mb-2">
+            <label
+              htmlFor="admin-password"
+              className="block text-xs font-semibold text-slate-200 mb-2"
+            >
               Password
             </label>
             <div className="relative">
@@ -144,7 +220,11 @@ export default function AdminLoginModal({
                 aria-label={showPassword ? 'Sembunyikan password' : 'Lihat password'}
                 className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] flex items-center justify-center text-slate-400 hover:text-white transition-colors cursor-pointer"
               >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                {showPassword ? (
+                  <EyeOff className="w-4 h-4" />
+                ) : (
+                  <Eye className="w-4 h-4" />
+                )}
               </button>
             </div>
           </div>
@@ -159,9 +239,9 @@ export default function AdminLoginModal({
             </button>
             <button
               type="submit"
-              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 via-teal-300 to-emerald-400 text-slate-950 font-bold text-xs shadow-lg hover:shadow-[0_0_24px_rgba(34,211,238,0.35)] active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
+              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-bold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
-              <LogIn className="w-4 h-4" />
+              <LogIn className="w-4 h-4 text-cyan-400" />
               <span>Masuk Admin</span>
             </button>
           </div>
@@ -170,7 +250,7 @@ export default function AdminLoginModal({
         <div className="mt-5 pt-4 border-t border-white/10 flex items-start gap-2 text-[11px] text-slate-400 leading-relaxed">
           <Lock className="w-3.5 h-3.5 text-cyan-400 shrink-0 mt-0.5" />
           <span>
-            Semua jadwal dan skor pertandingan yang diinput admin disimpan dan disinkronkan langsung di portal turnamen.
+            Semua jadwal, hasil skor, dan foto tim tersinkron secara real-time melalui Firebase Cloud ke seluruh perangkat pengunjung.
           </span>
         </div>
       </div>
