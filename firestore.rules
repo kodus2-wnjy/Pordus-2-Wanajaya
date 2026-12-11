@@ -124,6 +124,18 @@ service cloud.firestore {
         data.updatedAt is timestamp && data.updatedAt == request.time;
     }
 
+    function isValidImageUrl(url) {
+      return url is string &&
+        url.size() >= 1 &&
+        url.size() <= 800000 && (
+          url[0:1] == '/' ||
+          (url.size() >= 23 && url[0:23].lower() == 'data:image/jpeg;base64,') ||
+          (url.size() >= 22 && url[0:22].lower() == 'data:image/jpg;base64,') ||
+          (url.size() >= 22 && url[0:22].lower() == 'data:image/png;base64,') ||
+          (url.size() >= 23 && url[0:23].lower() == 'data:image/webp;base64,')
+        );
+    }
+
     function isValidTeamPhotoDoc(data, docId) {
       return data.keys().hasAll(['id', 'sport', 'category', 'rw', 'teamName', 'caption', 'imageUrl', 'updatedBy', 'updatedAt']) &&
         data.keys().hasOnly([
@@ -137,8 +149,7 @@ service cloud.firestore {
         data.rw is string && data.rw.size() >= 1 && data.rw.size() <= 40 &&
         data.teamName is string && data.teamName.size() >= 1 && data.teamName.size() <= 100 &&
         data.caption is string && data.caption.size() >= 3 && data.caption.size() <= 500 &&
-        data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 800000 &&
-        (data.imageUrl.matches('^/.*') || data.imageUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,.*')) &&
+        isValidImageUrl(data.imageUrl) &&
         (!('rosterNote' in data) || (data.rosterNote is string && data.rosterNote.size() <= 120)) &&
         (!('size' in data) || (data.size is number && data.size >= 0 && data.size <= 2000000)) &&
         (!('createdAt' in data) || (data.createdAt is number && data.createdAt >= 0)) &&
