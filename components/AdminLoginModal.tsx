@@ -55,8 +55,19 @@ export default function AdminLoginModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
+  const handleClose = () => {
+    setErrorMessage('');
+    setShowRedirectFallback(false);
+    onClose();
+  };
+
   if (!isOpen) return null;
 
+  const isInAppBrowser =
+    typeof navigator !== 'undefined' &&
+    /FBAN|FBAV|Instagram|Line\/|MicroMessenger|WhatsApp|TikTok|wv\)/i.test(
+      navigator.userAgent || ''
+    );
   const activeError = errorMessage || externalError || '';
 
   const handleGoogleSignIn = async () => {
@@ -132,13 +143,13 @@ export default function AdminLoginModal({
       aria-modal="true"
       aria-labelledby="admin-login-title"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) handleClose();
       }}
     >
       <div className="relative w-full sm:max-w-md glass-modal rounded-t-3xl sm:rounded-3xl p-5 sm:p-8 max-h-[92vh] overflow-y-auto overscroll-contain">
         <button
           type="button"
-          onClick={onClose}
+          onClick={handleClose}
           aria-label="Tutup jendela login admin"
           className="absolute top-4 right-4 sm:top-5 sm:right-5 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white transition-colors cursor-pointer"
         >
@@ -165,6 +176,12 @@ export default function AdminLoginModal({
         <p className="text-xs sm:text-sm text-slate-300 leading-relaxed mb-5">
           {subtitle}
         </p>
+
+        {isInAppBrowser && (
+          <div className="mb-4 p-3 rounded-xl bg-amber-500/15 border border-amber-400/35 text-xs text-amber-100 leading-relaxed">
+            Terdeteksi dibuka dari browser bawaan aplikasi (WhatsApp/Instagram). Google biasanya menolak login di sini — ketuk menu titik tiga lalu pilih <strong>Buka di Chrome / Safari</strong>.
+          </div>
+        )}
 
         {activeError && (
           <div

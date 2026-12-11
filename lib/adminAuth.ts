@@ -1,8 +1,15 @@
 'use client';
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import {
   User,
+  browserPopupRedirectResolver,
   getRedirectResult,
   onAuthStateChanged,
   signInWithPopup,
@@ -19,6 +26,7 @@ import {
 
 const ADMIN_AUTH_STORAGE_KEY = 'pordus2_admin_session_v1';
 const ADMIN_AUTH_EVENT = 'pordus-admin-auth-updated';
+const REDIRECT_PENDING_KEY = 'pordus2_google_redirect_pending_v1';
 const EMAIL_ID_REGEX = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/;
 
 let memoryLocalAdmin = false;
@@ -80,6 +88,28 @@ function extractUserEmail(user: User | null): string {
   return raw.trim().toLowerCase();
 }
 
+function setRedirectPendingFlag(pending: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (pending) {
+      window.sessionStorage.setItem(REDIRECT_PENDING_KEY, '1');
+    } else {
+      window.sessionStorage.removeItem(REDIRECT_PENDING_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function hasRedirectPendingFlag(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.sessionStorage.getItem(REDIRECT_PENDING_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 async function checkUserIsCloudAdmin(user: User | null): Promise<boolean> {
   if (!user || !user.emailVerified) return false;
   const email = extractUserEmail(user);
@@ -114,10 +144,23 @@ function mapFirebaseAuthError(error: unknown): {
     error && typeof error === 'object' && 'code' in error
       ? String((error as { code?: unknown }).code)
       : '';
+  const rawMessage = error instanceof Error ? error.message : String(error || '');
   const hostname =
     typeof window !== 'undefined' ? window.location.hostname : '';
 
-  console.error('Google admin sign-in error:', code || error);
+  console.error('Google admin sign-in error:', code || error, rawMessage);
+
+  if (
+    code === 'auth/missing-initial-state' ||
+    rawMessage.toLowerCase().includes('missing initial state') ||
+    rawMessage.toLowerCase().includes('sessionstorage')
+  ) {
+    return {
+      errorMessage:
+        'Penyimpanan sesi browser diblokir saat login Google. Buka tautan ini langsung di Google Chrome atau Safari (bukan mode samaran/browser bawaan aplikasi).',
+      suggestRedirect: false,
+    };
+  }
 
   switch (code) {
     case 'auth/popup-closed-by-user':
@@ -139,10 +182,11 @@ function mapFirebaseAuthError(error: unknown): {
         suggestRedirect: true,
       };
     case 'auth/operation-not-supported-in-this-environment':
+    case 'auth/web-storage-unsupported':
       return {
         errorMessage:
-          'Browser ini (mis. browser bawaan WhatsApp/Instagram) tidak mendukung popup login. Buka link ini di Chrome/Safari atau coba Login via Halaman Penuh.',
-        suggestRedirect: true,
+          'Browser ini (mis. browser bawaan WhatsApp/Instagram) tidak mendukung login Google. Buka link ini langsung di Chrome atau Safari.',
+        suggestRedirect: false,
       };
     case 'auth/unauthorized-domain':
       return {
@@ -164,16 +208,18 @@ function mapFirebaseAuthError(error: unknown): {
     case 'auth/internal-error':
       return {
         errorMessage:
-          'Browser memblokir proses popup login Google (biasanya karena cookie pihak ketiga diblokir). Coba buka di Chrome/Safari atau gunakan Login via Halaman Penuh.',
+          'Browser memblokir popup login Google (cookie pihak ketiga diblokir). Buka di Chrome/Safari atau gunakan Login via Halaman Penuh.',
         suggestRedirect: true,
       };
-    default:
+    default: {
+      const detail = code || rawMessage.slice(0, 80);
       return {
-        errorMessage: code
-          ? `Gagal masuk dengan Google Panitia (${code}). Silakan coba lagi.`
+        errorMessage: detail
+          ? `Gagal masuk dengan Google Panitia (${detail}). Silakan coba lagi.`
           : 'Gagal masuk dengan Google Panitia. Silakan coba lagi.',
         suggestRedirect: true,
       };
+    }
   }
 }
 
@@ -194,35 +240,50 @@ export function useAdminAuth() {
   const [cloudUser, setCloudUser] = useState<User | null>(null);
   const [isCloudAdmin, setIsCloudAdmin] = useState(false);
   const [redirectAuthError, setRedirectAuthError] = useState('');
+  const isCloudAdminRef = useRef(false);
+
+  useEffect(() => {
+    isCloudAdminRef.current = isCloudAdmin;
+  }, [isCloudAdmin]);
 
   useEffect(() => {
     let cancelled = false;
 
-    void getRedirectResult(auth)
-      .then(async (cred) => {
-        if (cancelled || !cred?.user) return;
-        const authorized = await checkUserIsCloudAdmin(cred.user);
-        if (cancelled) return;
-        if (!authorized) {
-          const email = extractUserEmail(cred.user) || 'tidak dikenal';
-          await signOut(auth).catch(() => undefined);
-          setIsCloudAdmin(false);
-          setCloudUser(null);
-          setRedirectAuthError(
-            `Akun Google (${email}) belum terdaftar sebagai panitia admin. Gunakan ${BOOTSTRAP_ADMIN_EMAIL} atau minta admin utama mendaftarkan email Anda.`
-          );
-          return;
-        }
-        setCloudUser(cred.user);
-        setIsCloudAdmin(true);
-        setAdminAuthenticated(true);
-        setRedirectAuthError('');
-      })
-      .catch((error) => {
-        if (cancelled) return;
-        const mapped = mapFirebaseAuthError(error);
-        setRedirectAuthError(mapped.errorMessage);
-      });
+    if (hasRedirectPendingFlag()) {
+      setRedirectPendingFlag(false);
+      void getRedirectResult(auth, browserPopupRedirectResolver)
+        .then(async (cred) => {
+          if (cancelled || !cred?.user) return;
+          if (!cred.user.emailVerified) {
+            await signOut(auth).catch(() => undefined);
+            setIsCloudAdmin(false);
+            setCloudUser(null);
+            setRedirectAuthError('Email Google Anda belum terverifikasi oleh Google.');
+            return;
+          }
+          const authorized = await checkUserIsCloudAdmin(cred.user);
+          if (cancelled) return;
+          if (!authorized) {
+            const email = extractUserEmail(cred.user) || 'tidak dikenal';
+            await signOut(auth).catch(() => undefined);
+            setIsCloudAdmin(false);
+            setCloudUser(null);
+            setRedirectAuthError(
+              `Akun Google (${email}) belum terdaftar sebagai panitia admin. Gunakan ${BOOTSTRAP_ADMIN_EMAIL} atau minta admin utama mendaftarkan email Anda.`
+            );
+            return;
+          }
+          setCloudUser(cred.user);
+          setIsCloudAdmin(true);
+          setAdminAuthenticated(true);
+          setRedirectAuthError('');
+        })
+        .catch((error) => {
+          if (cancelled) return;
+          const mapped = mapFirebaseAuthError(error);
+          setRedirectAuthError(mapped.errorMessage);
+        });
+    }
 
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (cancelled) return;
@@ -261,19 +322,30 @@ export function useAdminAuth() {
   const signInWithGoogleAdmin =
     useCallback(async (): Promise<GoogleAdminSignInResult> => {
       setRedirectAuthError('');
+
+      if (isCloudAdminRef.current && auth.currentUser?.emailVerified) {
+        setAdminAuthenticated(true);
+        return { ok: true };
+      }
+
       try {
-        if (auth.currentUser) {
-          const alreadyAuthorized = await checkUserIsCloudAdmin(auth.currentUser);
-          if (alreadyAuthorized) {
-            setCloudUser(auth.currentUser);
-            setIsCloudAdmin(true);
-            setAdminAuthenticated(true);
-            return { ok: true };
-          }
+        // Call signInWithPopup immediately inside the click gesture without prior awaits
+        const cred = await signInWithPopup(
+          auth,
+          googleProvider,
+          browserPopupRedirectResolver
+        );
+        const user = cred.user;
+        if (!user.emailVerified) {
+          await signOut(auth).catch(() => undefined);
+          setIsCloudAdmin(false);
+          setCloudUser(null);
+          return {
+            ok: false,
+            errorMessage: 'Email Google Anda belum terverifikasi oleh Google.',
+          };
         }
 
-        const cred = await signInWithPopup(auth, googleProvider);
-        const user = cred.user;
         const authorized = await checkUserIsCloudAdmin(user);
         if (!authorized) {
           const email = extractUserEmail(user) || 'tidak dikenal';
@@ -303,9 +375,11 @@ export function useAdminAuth() {
     useCallback(async (): Promise<GoogleAdminSignInResult> => {
       setRedirectAuthError('');
       try {
-        await signInWithRedirect(auth, googleProvider);
+        setRedirectPendingFlag(true);
+        await signInWithRedirect(auth, googleProvider, browserPopupRedirectResolver);
         return { ok: true };
       } catch (error) {
+        setRedirectPendingFlag(false);
         const mapped = mapFirebaseAuthError(error);
         return {
           ok: false,
@@ -324,6 +398,7 @@ export function useAdminAuth() {
   }, []);
 
   const logout = useCallback(async () => {
+    setRedirectPendingFlag(false);
     setAdminAuthenticated(false);
     setIsCloudAdmin(false);
     setCloudUser(null);
@@ -337,6 +412,7 @@ export function useAdminAuth() {
     }
   }, []);
 
+  const clearRedirectAuthError = useCallback(() => setRedirectAuthError(''), []);
   const cloudEmail = extractUserEmail(cloudUser) || null;
   const isBootstrapAdmin =
     isCloudAdmin && cloudEmail === BOOTSTRAP_ADMIN_EMAIL.toLowerCase();
@@ -348,7 +424,7 @@ export function useAdminAuth() {
     cloudEmail,
     authReady,
     redirectAuthError,
-    clearRedirectAuthError: useCallback(() => setRedirectAuthError(''), []),
+    clearRedirectAuthError,
     signInWithGoogleAdmin,
     signInWithGoogleAdminRedirect,
     login,
