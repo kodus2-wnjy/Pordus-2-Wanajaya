@@ -14,6 +14,7 @@ import CommitteeStructure from '@/components/CommitteeStructure';
 import SponsorSection from '@/components/SponsorSection';
 import Footer from '@/components/Footer';
 import AdminLoginModal from '@/components/AdminLoginModal';
+import AdminUsersModal from '@/components/AdminUsersModal';
 import TeamPhotoEditModal, { TeamPhotoEditTarget } from '@/components/TeamPhotoEditModal';
 import MobileBottomNav from '@/components/MobileBottomNav';
 import AdminDataProvider from '@/components/AdminDataProvider';
@@ -23,16 +24,23 @@ import { useAdminAuth } from '@/lib/adminAuth';
 function HomePageContent() {
   const [activeHubTab, setActiveHubTab] = useState<HubTab>('jadwal');
   const [loginModalOpen, setLoginModalOpen] = useState(false);
+  const [adminUsersModalOpen, setAdminUsersModalOpen] = useState(false);
   const [pendingAdminAction, setPendingAdminAction] = useState<AdminMenuAction | null>(null);
   const [adminPanel, setAdminPanel] = useState<'none' | 'jadwal' | 'edit-jadwal' | 'hasil'>('none');
   const [photoEditModalOpen, setPhotoEditModalOpen] = useState(false);
   const [photoEditTarget, setPhotoEditTarget] = useState<TeamPhotoEditTarget | null>(null);
   const [cloudAuthNotice, setCloudAuthNotice] = useState('');
+  const [showBannerRedirect, setShowBannerRedirect] = useState(false);
+  const [isConnectingGoogle, setIsConnectingGoogle] = useState(false);
   const {
     isAdmin,
     isCloudAdmin,
+    isBootstrapAdmin,
     authReady,
+    redirectAuthError,
+    clearRedirectAuthError,
     signInWithGoogleAdmin,
+    signInWithGoogleAdminRedirect,
     login,
     logout,
   } = useAdminAuth();
@@ -69,6 +77,8 @@ function HomePageContent() {
     } else if (action === 'foto-tim') {
       setPhotoEditTarget(null);
       setPhotoEditModalOpen(true);
+    } else if (action === 'kelola-admin') {
+      setAdminUsersModalOpen(true);
     }
   };
 
@@ -79,6 +89,8 @@ function HomePageContent() {
 
   const handleLoginSuccess = () => {
     setCloudAuthNotice('');
+    setShowBannerRedirect(false);
+    clearRedirectAuthError();
     if (pendingAdminAction) {
       handleOpenAdminAction(pendingAdminAction);
     }
@@ -86,8 +98,24 @@ function HomePageContent() {
   };
 
   const handleConnectGoogleAdmin = async () => {
+    if (isConnectingGoogle) return;
     setCloudAuthNotice('');
+    setShowBannerRedirect(false);
+    clearRedirectAuthError();
+    setIsConnectingGoogle(true);
     const res = await signInWithGoogleAdmin();
+    setIsConnectingGoogle(false);
+    if (!res.ok && res.errorMessage) {
+      setCloudAuthNotice(res.errorMessage);
+      setShowBannerRedirect(Boolean(res.suggestRedirect));
+    }
+  };
+
+  const handleConnectGoogleRedirect = async () => {
+    if (isConnectingGoogle) return;
+    setIsConnectingGoogle(true);
+    const res = await signInWithGoogleAdminRedirect();
+    setIsConnectingGoogle(false);
     if (!res.ok && res.errorMessage) {
       setCloudAuthNotice(res.errorMessage);
     }
@@ -96,7 +124,9 @@ function HomePageContent() {
   const handleLogoutAdmin = () => {
     setAdminPanel('none');
     setPhotoEditModalOpen(false);
+    setAdminUsersModalOpen(false);
     setCloudAuthNotice('');
+    setShowBannerRedirect(false);
     void logout();
   };
 
@@ -132,25 +162,49 @@ function HomePageContent() {
         onOpenScheduleModal={() => scrollToHubTab('jadwal')}
         onOpenRulesModal={scrollToRules}
         isAdmin={isAdmin}
-        onOpenLoginModal={() => handleRequestAdminLogin()}
+        isBootstrapAdmin={isBootstrapAdmin}
+        onOpenLoginModal={() => {
+          clearRedirectAuthError();
+          handleRequestAdminLogin();
+        }}
         onOpenAdminAction={handleOpenAdminAction}
         onLogoutAdmin={handleLogoutAdmin}
       />
 
-      {authReady && isAdmin && !isCloudAdmin && (
-        <div className="bg-amber-500/15 border-b border-amber-400/30 px-3.5 sm:px-6 py-2.5">
-          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-amber-100">
-            <span>
+      {authReady && ((isAdmin && !isCloudAdmin) || Boolean(redirectAuthError)) && (
+        <div
+          className={`${
+            cloudAuthNotice || redirectAuthError
+              ? 'bg-rose-500/15 border-b border-rose-400/35 text-rose-100'
+              : 'bg-amber-500/15 border-b border-amber-400/30 text-amber-100'
+          } px-3.5 sm:px-6 py-2.5`}
+        >
+          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
+            <span className="leading-relaxed">
               {cloudAuthNotice ||
-                'Hubungkan akun Google Panitia (dusun2.wanajaya@gmail.com) agar input Anda tersimpan ke Firebase Cloud dan langsung terlihat di semua perangkat.'}
+                redirectAuthError ||
+                'Hubungkan akun Google Panitia (dusun2.wanajaya@gmail.com atau email panitia terdaftar) agar input Anda tersimpan ke Firebase Cloud dan langsung terlihat di semua perangkat.'}
             </span>
-            <button
-              type="button"
-              onClick={handleConnectGoogleAdmin}
-              className="shrink-0 min-h-[38px] px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 font-bold text-xs cursor-pointer"
-            >
-              Hubungkan Google Panitia
-            </button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {showBannerRedirect && (
+                <button
+                  type="button"
+                  onClick={handleConnectGoogleRedirect}
+                  disabled={isConnectingGoogle}
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white font-semibold text-xs cursor-pointer disabled:opacity-60"
+                >
+                  Login via Redirect
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleConnectGoogleAdmin}
+                disabled={isConnectingGoogle}
+                className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 font-bold text-xs cursor-pointer disabled:opacity-60"
+              >
+                {isConnectingGoogle ? 'Menghubungkan...' : 'Hubungkan Google Panitia'}
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -224,6 +278,8 @@ function HomePageContent() {
         }}
         onLogin={login}
         onGoogleLogin={signInWithGoogleAdmin}
+        onGoogleRedirectLogin={signInWithGoogleAdminRedirect}
+        externalError={redirectAuthError}
         onSuccess={handleLoginSuccess}
         subtitle={loginModalSubtitle}
       />
@@ -237,6 +293,14 @@ function HomePageContent() {
             setPhotoEditTarget(null);
           }}
           initialSelection={photoEditTarget}
+        />
+      )}
+
+      {/* Manage Committee Admin Accounts Modal */}
+      {isBootstrapAdmin && (
+        <AdminUsersModal
+          isOpen={adminUsersModalOpen}
+          onClose={() => setAdminUsersModalOpen(false)}
         />
       )}
     </div>

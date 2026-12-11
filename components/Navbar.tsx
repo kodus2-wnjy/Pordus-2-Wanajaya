@@ -13,14 +13,21 @@ import {
   Pencil,
   ClipboardEdit,
   Camera,
+  Users,
 } from 'lucide-react';
 
-export type AdminMenuAction = 'jadwal' | 'edit-jadwal' | 'hasil' | 'foto-tim';
+export type AdminMenuAction =
+  | 'jadwal'
+  | 'edit-jadwal'
+  | 'hasil'
+  | 'foto-tim'
+  | 'kelola-admin';
 
 interface NavbarProps {
   onOpenScheduleModal: () => void;
   onOpenRulesModal: () => void;
   isAdmin: boolean;
+  isBootstrapAdmin?: boolean;
   onOpenLoginModal: () => void;
   onOpenAdminAction: (action: AdminMenuAction) => void;
   onLogoutAdmin: () => void;
@@ -30,6 +37,7 @@ export default function Navbar({
   onOpenScheduleModal,
   onOpenRulesModal,
   isAdmin,
+  isBootstrapAdmin = false,
   onOpenLoginModal,
   onOpenAdminAction,
   onLogoutAdmin,
@@ -180,6 +188,17 @@ export default function Navbar({
                       <Camera className="w-4 h-4 text-sky-400 shrink-0" />
                       <span>Edit Foto Tim Peserta</span>
                     </button>
+                    {isBootstrapAdmin && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleSelectAdminAction('kelola-admin')}
+                        className="w-full min-h-[42px] px-3 py-2 rounded-xl text-left text-xs font-semibold text-slate-200 hover:text-white hover:bg-white/10 transition-colors flex items-center gap-2.5 cursor-pointer"
+                      >
+                        <Users className="w-4 h-4 text-teal-300 shrink-0" />
+                        <span>Kelola Akun Panitia</span>
+                      </button>
+                    )}
                     <div className="pt-1 mt-1 border-t border-white/10">
                       <button
                         type="button"
@@ -297,6 +316,16 @@ export default function Navbar({
                     <span>Edit Foto Tim</span>
                   </button>
                 </div>
+                {isBootstrapAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => handleSelectAdminAction('kelola-admin')}
+                    className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-teal-500/15 border border-teal-400/30 text-xs font-semibold text-teal-200 hover:bg-teal-500/25 transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <Users className="w-4 h-4" />
+                    <span>Kelola Akun Panitia</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {

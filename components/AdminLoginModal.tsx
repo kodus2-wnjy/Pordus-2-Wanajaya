@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   Loader2,
   Cloud,
+  ExternalLink,
 } from 'lucide-react';
 import type { GoogleAdminSignInResult } from '@/lib/adminAuth';
 
@@ -19,6 +20,8 @@ interface AdminLoginModalProps {
   onClose: () => void;
   onLogin: (username: string, password: string) => boolean;
   onGoogleLogin?: () => Promise<GoogleAdminSignInResult>;
+  onGoogleRedirectLogin?: () => Promise<GoogleAdminSignInResult>;
+  externalError?: string;
   onSuccess?: () => void;
   subtitle?: string;
 }
@@ -28,6 +31,8 @@ export default function AdminLoginModal({
   onClose,
   onLogin,
   onGoogleLogin,
+  onGoogleRedirectLogin,
+  externalError,
   onSuccess,
   subtitle = 'Masuk sebagai panitia admin untuk mengelola input & edit jadwal, hasil pertandingan, dan foto tim.',
 }: AdminLoginModalProps) {
@@ -35,6 +40,8 @@ export default function AdminLoginModal({
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [isRedirectLoading, setIsRedirectLoading] = useState(false);
+  const [showRedirectFallback, setShowRedirectFallback] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
   useEffect(() => {
@@ -50,9 +57,12 @@ export default function AdminLoginModal({
 
   if (!isOpen) return null;
 
+  const activeError = errorMessage || externalError || '';
+
   const handleGoogleSignIn = async () => {
-    if (!onGoogleLogin || isGoogleLoading) return;
+    if (!onGoogleLogin || isGoogleLoading || isRedirectLoading) return;
     setErrorMessage('');
+    setShowRedirectFallback(false);
     setIsGoogleLoading(true);
     const res = await onGoogleLogin();
     setIsGoogleLoading(false);
@@ -60,25 +70,49 @@ export default function AdminLoginModal({
       setErrorMessage(
         res.errorMessage || 'Gagal login menggunakan akun Google Panitia.'
       );
+      setShowRedirectFallback(Boolean(res.suggestRedirect && onGoogleRedirectLogin));
       return;
     }
     setUsername('');
     setPassword('');
     setShowPassword(false);
+    setShowRedirectFallback(false);
     onClose();
     onSuccess?.();
+  };
+
+  const handleGoogleRedirect = async () => {
+    if (!onGoogleRedirectLogin || isRedirectLoading || isGoogleLoading) return;
+    setErrorMessage('');
+    setIsRedirectLoading(true);
+    const res = await onGoogleRedirectLogin();
+    setIsRedirectLoading(false);
+    if (!res.ok) {
+      setErrorMessage(
+        res.errorMessage || 'Gagal mengalihkan ke halaman login Google.'
+      );
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
+    setShowRedirectFallback(false);
 
-    if (!username.trim() || !password) {
+    const trimmedUser = username.trim();
+    if (!trimmedUser || !password) {
       setErrorMessage('Username dan password wajib diisi.');
       return;
     }
 
-    const ok = onLogin(username, password);
+    if (trimmedUser.includes('@')) {
+      setErrorMessage(
+        `Untuk masuk memakai email Google (${trimmedUser}), klik tombol "Masuk dengan Google Panitia" di bagian atas.`
+      );
+      return;
+    }
+
+    const ok = onLogin(trimmedUser, password);
     if (!ok) {
       setErrorMessage('Username atau password admin tidak sesuai.');
       return;
@@ -93,7 +127,7 @@ export default function AdminLoginModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-md animate-in fade-in duration-200"
+      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-md animate-in fade-in duration-200"
       role="dialog"
       aria-modal="true"
       aria-labelledby="admin-login-title"
@@ -101,7 +135,7 @@ export default function AdminLoginModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="relative w-full sm:max-w-md glass-modal rounded-t-3xl sm:rounded-3xl p-5 sm:p-8 max-h-[92vh] overflow-y-auto">
+      <div className="relative w-full sm:max-w-md glass-modal rounded-t-3xl sm:rounded-3xl p-5 sm:p-8 max-h-[92vh] overflow-y-auto overscroll-contain">
         <button
           type="button"
           onClick={onClose}
@@ -132,13 +166,35 @@ export default function AdminLoginModal({
           {subtitle}
         </p>
 
-        {errorMessage && (
+        {activeError && (
           <div
             role="alert"
-            className="mb-5 p-3.5 rounded-xl bg-rose-500/15 border border-rose-400/35 flex items-center gap-2.5 text-xs sm:text-sm text-rose-200"
+            className="mb-5 p-3.5 rounded-xl bg-rose-500/15 border border-rose-400/35 space-y-2.5 text-xs sm:text-sm text-rose-200"
           >
-            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-            <span>{errorMessage}</span>
+            <div className="flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+              <span className="leading-relaxed">{activeError}</span>
+            </div>
+            {showRedirectFallback && onGoogleRedirectLogin && (
+              <button
+                type="button"
+                onClick={handleGoogleRedirect}
+                disabled={isRedirectLoading}
+                className="w-full min-h-[40px] px-3.5 py-2 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {isRedirectLoading ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Mengalihkan ke Google...</span>
+                  </>
+                ) : (
+                  <>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Login via Halaman Penuh (Redirect)</span>
+                  </>
+                )}
+              </button>
+            )}
           </div>
         )}
 
@@ -147,7 +203,7 @@ export default function AdminLoginModal({
             <button
               type="button"
               onClick={handleGoogleSignIn}
-              disabled={isGoogleLoading}
+              disabled={isGoogleLoading || isRedirectLoading}
               className="w-full min-h-[46px] px-4 py-3 rounded-xl bg-gradient-to-r from-cyan-400 via-teal-300 to-emerald-400 text-slate-950 font-bold text-xs sm:text-sm shadow-lg hover:shadow-[0_0_24px_rgba(34,211,238,0.35)] active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
             >
               {isGoogleLoading ? (
@@ -163,7 +219,7 @@ export default function AdminLoginModal({
               )}
             </button>
             <p className="mt-2 text-[11px] text-cyan-200/80 leading-relaxed text-center">
-              Direkomendasikan untuk menyimpan jadwal, skor, dan foto tim langsung ke Firebase Cloud agar sinkron di semua perangkat.
+              Gunakan akun Google panitia terdaftar (utama: dusun2.wanajaya@gmail.com) agar input langsung tersinkron ke semua perangkat.
             </p>
 
             <div className="relative my-5 flex items-center">
@@ -188,6 +244,9 @@ export default function AdminLoginModal({
               id="admin-username"
               type="text"
               autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="Masukkan username admin"
@@ -208,6 +267,9 @@ export default function AdminLoginModal({
                 id="admin-password"
                 type={showPassword ? 'text' : 'password'}
                 autoComplete="current-password"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Masukkan password"

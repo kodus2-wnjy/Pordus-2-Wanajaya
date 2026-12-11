@@ -20,22 +20,37 @@ service cloud.firestore {
       return resource.data;
     }
 
+    function isValidEmailId(email) {
+      return email is string &&
+        email.size() >= 5 &&
+        email.size() <= 160 &&
+        email.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$');
+    }
+
     function isSignedIn() {
       return request.auth != null;
     }
 
     function isVerifiedUser() {
-      return isSignedIn() && request.auth.token.email_verified == true;
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email is string;
+    }
+
+    function userEmail() {
+      return request.auth.token.email.lower();
     }
 
     function isBootstrapAdmin() {
-      return isVerifiedUser() && request.auth.token.email == 'dusun2.wanajaya@gmail.com';
+      return isVerifiedUser() && userEmail() == 'dusun2.wanajaya@gmail.com';
     }
 
     function isAdmin() {
       return isBootstrapAdmin() || (
-        isVerifiedUser() &&
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        isVerifiedUser() && (
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+          exists(/databases/$(database)/documents/adminEmails/$(userEmail()))
+        )
       );
     }
 
@@ -166,12 +181,23 @@ service cloud.firestore {
         data.createdAt == existing().createdAt;
     }
 
+    function isValidAdminEmailDocCreate(data, emailId) {
+      return data.keys().hasAll(['email', 'role', 'addedBy', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'label', 'role', 'addedBy', 'createdAt']) &&
+        data.email == emailId &&
+        isValidEmailId(data.email) &&
+        (!('label' in data) || (data.label is string && data.label.size() <= 80)) &&
+        data.role == 'admin' &&
+        data.addedBy is string && data.addedBy == request.auth.uid && data.addedBy.size() <= 128 &&
+        data.createdAt is timestamp && data.createdAt == request.time;
+    }
+
     // Connection check doc
     match /test/{docId} {
       allow get: if docId == 'connection';
     }
 
-    // Admin registry (PII restricted)
+    // Admin registry by UID (PII restricted)
     match /admins/{uid} {
       allow get: if isValidId(uid) && (isBootstrapAdmin() || (isVerifiedUser() && request.auth.uid == uid));
       allow list: if isBootstrapAdmin();
@@ -179,6 +205,15 @@ service cloud.firestore {
       allow update: if isValidId(uid) && isBootstrapAdmin() && isValidAdminDocUpdate(incoming(), uid) &&
         incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role']);
       allow delete: if isValidId(uid) && isBootstrapAdmin();
+    }
+
+    // Admin registry by Google email (PII restricted; users may only read their own doc)
+    match /adminEmails/{email} {
+      allow get: if isValidEmailId(email) && (isBootstrapAdmin() || (isVerifiedUser() && userEmail() == email));
+      allow list: if isBootstrapAdmin() && request.query.limit != null && request.query.limit <= 100;
+      allow create: if isValidEmailId(email) && isBootstrapAdmin() && isValidAdminEmailDocCreate(incoming(), email);
+      allow update: if false;
+      allow delete: if isValidEmailId(email) && isBootstrapAdmin();
     }
 
     // Custom matches & tombstones (public tournament read, admin write)
