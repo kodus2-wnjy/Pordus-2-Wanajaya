@@ -88,6 +88,20 @@ export interface TeamPhotoItem {
   isCustom?: boolean;
 }
 
+export interface ChampionItem {
+  id: string;
+  sport: 'Bulu Tangkis' | 'Bola Voli' | 'Tenis Meja' | 'Futsal Anak';
+  category: string;
+  rank: 1 | 2 | 3;
+  rw: string;
+  teamName: string;
+  caption?: string;
+  awardNote?: string;
+  imageUrl?: string;
+  size?: number;
+  createdAt?: number;
+}
+
 export const RW_LOGOS: Record<string, { name: string; logo: string }> = {
   'RW 013': {
     name: 'Vila Mutiara Jaya',

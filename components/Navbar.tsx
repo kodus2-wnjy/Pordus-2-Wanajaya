@@ -13,6 +13,7 @@ import {
   Pencil,
   ClipboardEdit,
   Camera,
+  Trophy,
   Users,
 } from 'lucide-react';
 
@@ -21,6 +22,7 @@ export type AdminMenuAction =
   | 'edit-jadwal'
   | 'hasil'
   | 'foto-tim'
+  | 'juara'
   | 'kelola-admin';
 
 interface NavbarProps {
@@ -71,6 +73,7 @@ export default function Navbar({
     { label: 'Tentang', href: '#tentang' },
     { label: 'Cabang Lomba', href: '#cabang-lomba' },
     { label: 'Jadwal & Hasil', href: '#jadwal' },
+    { label: 'Juara', href: '#juara' },
     { label: 'Peraturan', href: '#peraturan' },
   ];
 
@@ -187,6 +190,15 @@ export default function Navbar({
                     >
                       <Camera className="w-4 h-4 text-sky-400 shrink-0" />
                       <span>Edit Foto Tim Peserta</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => handleSelectAdminAction('juara')}
+                      className="w-full min-h-[42px] px-3 py-2 rounded-xl text-left text-xs font-semibold text-slate-200 hover:text-white hover:bg-white/10 transition-colors flex items-center gap-2.5 cursor-pointer"
+                    >
+                      <Trophy className="w-4 h-4 text-amber-300 shrink-0" />
+                      <span>Kelola Foto Juara 1–3</span>
                     </button>
                     {isBootstrapAdmin && (
                       <button
@@ -316,6 +328,14 @@ export default function Navbar({
                     <span>Edit Foto Tim</span>
                   </button>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => handleSelectAdminAction('juara')}
+                  className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-amber-500/15 border border-amber-400/30 text-xs font-semibold text-amber-200 hover:bg-amber-500/25 transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Trophy className="w-4 h-4" />
+                  <span>Kelola Foto Juara 1–3</span>
+                </button>
                 {isBootstrapAdmin && (
                   <button
                     type="button"

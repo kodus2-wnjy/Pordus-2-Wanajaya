@@ -159,6 +159,29 @@ service cloud.firestore {
         data.updatedAt is timestamp && data.updatedAt == request.time;
     }
 
+    function isValidChampionDoc(data, docId) {
+      return data.keys().hasAll(['id', 'sport', 'category', 'rank', 'rw', 'teamName', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'sport', 'category', 'rank', 'rw', 'teamName',
+          'caption', 'awardNote', 'imageUrl', 'size', 'createdAt',
+          'updatedBy', 'updatedAt'
+        ]) &&
+        data.id == docId &&
+        isValidId(data.id) &&
+        isValidSport(data.sport) &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 64 &&
+        data.rank is int && data.rank in [1, 2, 3] &&
+        data.rw is string && data.rw.size() >= 1 && data.rw.size() <= 40 &&
+        data.teamName is string && data.teamName.size() >= 1 && data.teamName.size() <= 100 &&
+        (!('caption' in data) || (data.caption is string && data.caption.size() <= 500)) &&
+        (!('awardNote' in data) || (data.awardNote is string && data.awardNote.size() <= 120)) &&
+        (!('imageUrl' in data) || isValidImageUrl(data.imageUrl)) &&
+        (!('size' in data) || (data.size is number && data.size >= 0 && data.size <= 2000000)) &&
+        (!('createdAt' in data) || (data.createdAt is number && data.createdAt >= 0)) &&
+        data.updatedBy is string && data.updatedBy == request.auth.uid && data.updatedBy.size() <= 128 &&
+        data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
     function isValidCommentDoc(data, docId) {
       return data.keys().hasAll(['id', 'name', 'rw', 'message', 'createdAt']) &&
         data.keys().hasOnly(['id', 'parentId', 'name', 'rw', 'message', 'authorUid', 'createdAt']) &&
@@ -282,6 +305,20 @@ service cloud.firestore {
           'rosterNote', 'size', 'createdAt', 'isCustom', 'deleted', 'updatedBy', 'updatedAt'
         ]);
       allow delete: if isValidId(photoId) && isAdmin();
+    }
+
+    // Official champions (Juara 1–3) podium records & photos (public read, admin write)
+    match /champions/{championId} {
+      allow get: if isValidId(championId);
+      allow list: if request.query.limit != null && request.query.limit <= 100;
+      allow create: if isValidId(championId) && isValidChampionDoc(incoming(), championId) && isAdmin();
+      allow update: if isValidId(championId) && isValidChampionDoc(incoming(), championId) && isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'sport', 'category', 'rank', 'rw', 'teamName',
+          'caption', 'awardNote', 'imageUrl', 'size', 'createdAt',
+          'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isValidId(championId) && isAdmin();
     }
 
     // Public comments (strictly validated public create, admin delete)

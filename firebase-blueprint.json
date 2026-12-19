@@ -211,6 +211,69 @@
       },
       "required": ["id", "sport", "category", "rw", "teamName", "caption", "imageUrl", "updatedBy", "updatedAt"]
     },
+    "ChampionWinner": {
+      "title": "ChampionWinner",
+      "description": "Official 1st to 3rd place champion record and photo per sport branch and category.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sport": {
+          "type": "string",
+          "enum": ["Bulu Tangkis", "Bola Voli", "Tenis Meja", "Futsal Anak"]
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "rank": {
+          "type": "number",
+          "enum": [1, 2, 3]
+        },
+        "rw": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "teamName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "caption": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "awardNote": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 800000
+        },
+        "size": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "number"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "sport", "category", "rank", "rw", "teamName", "updatedBy", "updatedAt"]
+    },
     "TournamentComment": {
       "title": "TournamentComment",
       "description": "Public supporter comment or reply in the tournament portal.",
@@ -327,6 +390,10 @@
     "/teamPhotos/{photoId}": {
       "schema": { "$ref": "#/entities/TeamPhoto" },
       "description": "Custom team photos per contingent and sport category."
+    },
+    "/champions/{championId}": {
+      "schema": { "$ref": "#/entities/ChampionWinner" },
+      "description": "Official 1st to 3rd place champion records and podium photos per sport branch."
     },
     "/comments/{commentId}": {
       "schema": { "$ref": "#/entities/TournamentComment" },

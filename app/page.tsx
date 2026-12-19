@@ -7,6 +7,7 @@ import About from '@/components/About';
 import SportsCategories from '@/components/SportsCategories';
 import TeamPhotosSection from '@/components/TeamPhotosSection';
 import HubSection, { HubTab } from '@/components/HubSection';
+import ChampionsSection from '@/components/ChampionsSection';
 import RulesSection from '@/components/RulesSection';
 import VenueAndContact from '@/components/VenueAndContact';
 import CommentSection from '@/components/CommentSection';
@@ -16,6 +17,7 @@ import Footer from '@/components/Footer';
 import AdminLoginModal from '@/components/AdminLoginModal';
 import AdminUsersModal from '@/components/AdminUsersModal';
 import TeamPhotoEditModal, { TeamPhotoEditTarget } from '@/components/TeamPhotoEditModal';
+import ChampionEditModal, { ChampionEditTarget } from '@/components/ChampionEditModal';
 import MobileBottomNav from '@/components/MobileBottomNav';
 import AdminDataProvider from '@/components/AdminDataProvider';
 import FirestoreErrorBoundary from '@/components/FirestoreErrorBoundary';
@@ -29,6 +31,8 @@ function HomePageContent() {
   const [adminPanel, setAdminPanel] = useState<'none' | 'jadwal' | 'edit-jadwal' | 'hasil'>('none');
   const [photoEditModalOpen, setPhotoEditModalOpen] = useState(false);
   const [photoEditTarget, setPhotoEditTarget] = useState<TeamPhotoEditTarget | null>(null);
+  const [championEditModalOpen, setChampionEditModalOpen] = useState(false);
+  const [championEditTarget, setChampionEditTarget] = useState<ChampionEditTarget | null>(null);
   const [cloudAuthNotice, setCloudAuthNotice] = useState('');
   const [showBannerRedirect, setShowBannerRedirect] = useState(false);
   const [isConnectingGoogle, setIsConnectingGoogle] = useState(false);
@@ -77,6 +81,9 @@ function HomePageContent() {
     } else if (action === 'foto-tim') {
       setPhotoEditTarget(null);
       setPhotoEditModalOpen(true);
+    } else if (action === 'juara') {
+      setChampionEditTarget(null);
+      setChampionEditModalOpen(true);
     } else if (action === 'kelola-admin') {
       setAdminUsersModalOpen(true);
     }
@@ -85,6 +92,11 @@ function HomePageContent() {
   const handleOpenTeamPhotoEdit = (target: TeamPhotoEditTarget) => {
     setPhotoEditTarget(target);
     setPhotoEditModalOpen(true);
+  };
+
+  const handleOpenChampionEdit = (target: ChampionEditTarget) => {
+    setChampionEditTarget(target);
+    setChampionEditModalOpen(true);
   };
 
   const handleLoginSuccess = () => {
@@ -124,6 +136,7 @@ function HomePageContent() {
   const handleLogoutAdmin = () => {
     setAdminPanel('none');
     setPhotoEditModalOpen(false);
+    setChampionEditModalOpen(false);
     setAdminUsersModalOpen(false);
     setCloudAuthNotice('');
     setShowBannerRedirect(false);
@@ -139,7 +152,9 @@ function HomePageContent() {
           ? 'Masuk sebagai admin untuk membuka Form Input Hasil Pertandingan.'
           : pendingAdminAction === 'foto-tim'
             ? 'Masuk sebagai admin untuk mengedit Foto Tim Peserta.'
-            : 'Masuk sebagai panitia admin untuk mengelola input & edit jadwal, hasil pertandingan, dan foto tim.';
+            : pendingAdminAction === 'juara'
+              ? 'Masuk sebagai admin untuk mengelola Foto Juara 1–3 per cabang olahraga.'
+              : 'Masuk sebagai panitia admin untuk mengelola input & edit jadwal, hasil pertandingan, foto tim, dan foto juara.';
 
   return (
     <div className="relative isolate min-h-screen bg-[#060a17] text-slate-100 flex flex-col pb-20 md:pb-0 selection:bg-cyan-500/30 selection:text-cyan-200">
@@ -243,6 +258,12 @@ function HomePageContent() {
           onLogoutAdmin={handleLogoutAdmin}
         />
 
+        {/* Section 3B: Juara 1–3 per Cabang Olahraga */}
+        <ChampionsSection
+          isAdmin={isAdmin}
+          onEditChampion={handleOpenChampionEdit}
+        />
+
         {/* Section 4: Peraturan Pertandingan */}
         <RulesSection />
 
@@ -293,6 +314,18 @@ function HomePageContent() {
             setPhotoEditTarget(null);
           }}
           initialSelection={photoEditTarget}
+        />
+      )}
+
+      {/* Admin Champion Photo Edit Modal */}
+      {isAdmin && (
+        <ChampionEditModal
+          isOpen={championEditModalOpen}
+          onClose={() => {
+            setChampionEditModalOpen(false);
+            setChampionEditTarget(null);
+          }}
+          initialSelection={championEditTarget}
         />
       )}
 

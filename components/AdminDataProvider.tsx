@@ -20,7 +20,7 @@ import {
   serverTimestamp,
   writeBatch,
 } from 'firebase/firestore';
-import { MatchItem, TeamPhotoItem } from '@/data/pordusData';
+import { ChampionItem, MatchItem, TeamPhotoItem } from '@/data/pordusData';
 import type { MatchResultPayload } from '@/components/MatchResultForm';
 import type { CloudWriteResult } from '@/lib/tournamentSync';
 import seedDataJson from '@/data/admin-data-seed.json';
@@ -61,6 +61,7 @@ const CACHE_TEAM_PHOTOS_KEY = 'pordus2_team_photos_v2';
 const IDB_NAME = 'pordus2_storage_v2';
 const IDB_STORE = 'kv';
 const IDB_PHOTOS_KEY = 'teamPhotos';
+const IDB_CHAMPIONS_KEY = 'champions';
 
 function sanitizeId(raw: unknown): string {
   return String(raw || '')
@@ -269,6 +270,72 @@ function sanitizeTeamPhotoItem(raw: unknown): TeamPhotoItem | null {
   };
 }
 
+function sanitizeChampionItem(raw: unknown): ChampionItem | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const id = sanitizeId(obj.id);
+  if (!id) return null;
+
+  const allowedSports: ChampionItem['sport'][] = [
+    'Bulu Tangkis',
+    'Bola Voli',
+    'Tenis Meja',
+    'Futsal Anak',
+  ];
+  const sport = allowedSports.includes(obj.sport as ChampionItem['sport'])
+    ? (obj.sport as ChampionItem['sport'])
+    : null;
+  if (!sport) return null;
+
+  const rawRank = Number(obj.rank);
+  const rank: 1 | 2 | 3 | null =
+    rawRank === 1 || rawRank === 2 || rawRank === 3 ? rawRank : null;
+  if (!rank) return null;
+
+  const category = String(obj.category || 'Putra').trim().slice(0, 64) || 'Putra';
+  const rw = String(obj.rw || '').trim().slice(0, 40);
+  const teamName =
+    String(obj.teamName || 'Dusun II Wanajaya').trim().slice(0, 100) ||
+    'Dusun II Wanajaya';
+  if (!rw) return null;
+
+  const rawImageUrl =
+    typeof obj.imageUrl === 'string' ? obj.imageUrl.trim() : '';
+  const isAllowedUrl =
+    !rawImageUrl ||
+    (rawImageUrl.length <= 800_000 &&
+      (rawImageUrl.startsWith('/') ||
+        /^data:image\/(webp|jpeg|jpg|png);base64,/i.test(rawImageUrl)));
+  if (!isAllowedUrl) return null;
+
+  const caption =
+    typeof obj.caption === 'string' && obj.caption.trim()
+      ? obj.caption.trim().slice(0, 500)
+      : undefined;
+  const awardNote =
+    typeof obj.awardNote === 'string' && obj.awardNote.trim()
+      ? obj.awardNote.trim().slice(0, 120)
+      : undefined;
+
+  return {
+    id,
+    sport,
+    category,
+    rank,
+    rw,
+    teamName,
+    ...(caption ? { caption } : {}),
+    ...(awardNote ? { awardNote } : {}),
+    ...(rawImageUrl ? { imageUrl: rawImageUrl } : {}),
+    ...(typeof obj.size === 'number' && Number.isFinite(obj.size)
+      ? { size: obj.size }
+      : {}),
+    ...(typeof obj.createdAt === 'number' && Number.isFinite(obj.createdAt)
+      ? { createdAt: obj.createdAt }
+      : {}),
+  };
+}
+
 function normalizeMatchesDataset(raw: unknown): MatchesAdminDataset {
   const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const customMatches = Array.isArray(obj.customMatches)
@@ -382,6 +449,58 @@ async function writeIdbTeamPhotos(photos: TeamPhotoItem[]): Promise<void> {
       const tx = idb.transaction(IDB_STORE, 'readwrite');
       const store = tx.objectStore(IDB_STORE);
       store.put(photos, IDB_PHOTOS_KEY);
+      tx.oncomplete = () => {
+        idb.close();
+        resolve();
+      };
+      tx.onerror = () => {
+        idb.close();
+        resolve();
+      };
+    } catch {
+      idb.close();
+      resolve();
+    }
+  });
+}
+
+async function readIdbChampions(): Promise<ChampionItem[] | null> {
+  const idb = await openPhotosIdb();
+  if (!idb) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = idb.transaction(IDB_STORE, 'readonly');
+      const store = tx.objectStore(IDB_STORE);
+      const req = store.get(IDB_CHAMPIONS_KEY);
+      req.onsuccess = () => {
+        const val = req.result;
+        if (!Array.isArray(val)) {
+          resolve(null);
+          return;
+        }
+        resolve(
+          val
+            .map(sanitizeChampionItem)
+            .filter((item): item is ChampionItem => item !== null)
+        );
+      };
+      req.onerror = () => resolve(null);
+      tx.oncomplete = () => idb.close();
+    } catch {
+      idb.close();
+      resolve(null);
+    }
+  });
+}
+
+async function writeIdbChampions(champions: ChampionItem[]): Promise<void> {
+  const idb = await openPhotosIdb();
+  if (!idb) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = idb.transaction(IDB_STORE, 'readwrite');
+      const store = tx.objectStore(IDB_STORE);
+      store.put(champions, IDB_CHAMPIONS_KEY);
       tx.oncomplete = () => {
         idb.close();
         resolve();
@@ -576,6 +695,33 @@ function toFirestoreTeamPhotoDoc(
   });
 }
 
+function toFirestoreChampionDoc(
+  champion: ChampionItem,
+  uid: string
+): Record<string, unknown> {
+  const sanitized = sanitizeChampionItem(champion);
+  if (!sanitized) {
+    throw new Error('Data juara tidak valid atau ukuran foto melebihi batas.');
+  }
+  return stripUndefinedDeep({
+    id: sanitized.id,
+    sport: sanitized.sport,
+    category: sanitized.category,
+    rank: sanitized.rank,
+    rw: sanitized.rw,
+    teamName: sanitized.teamName,
+    ...(sanitized.caption ? { caption: sanitized.caption } : {}),
+    ...(sanitized.awardNote ? { awardNote: sanitized.awardNote } : {}),
+    ...(sanitized.imageUrl ? { imageUrl: sanitized.imageUrl } : {}),
+    ...(typeof sanitized.size === 'number' ? { size: sanitized.size } : {}),
+    ...(typeof sanitized.createdAt === 'number'
+      ? { createdAt: sanitized.createdAt }
+      : {}),
+    updatedBy: uid,
+    updatedAt: serverTimestamp(),
+  });
+}
+
 function syncResultFromMatchUpdate(
   match: MatchItem,
   existingRes: MatchResultPayload
@@ -641,6 +787,9 @@ interface AdminDataContextValue {
   removeMatchResult: (match: MatchItem) => Promise<CloudWriteResult>;
   saveTeamPhoto: (photo: TeamPhotoItem) => Promise<CloudWriteResult>;
   removeTeamPhoto: (photoId: string) => Promise<CloudWriteResult>;
+  champions: ChampionItem[];
+  saveChampion: (champion: ChampionItem) => Promise<CloudWriteResult>;
+  removeChampion: (championId: string) => Promise<CloudWriteResult>;
 }
 
 const AdminDataContext = createContext<AdminDataContextValue | null>(null);
@@ -671,6 +820,7 @@ export default function AdminDataProvider({
   const [matchesDataset, setMatchesDataset] = useState<MatchesAdminDataset>(
     () => BUNDLED_SEED_DATASET
   );
+  const [champions, setChampions] = useState<ChampionItem[]>([]);
   const [asyncFirestoreError, setAsyncFirestoreError] = useState<Error | null>(null);
 
   if (asyncFirestoreError) {
@@ -754,7 +904,10 @@ export default function AdminDataProvider({
 
     const hydrateCache = async () => {
       const cached = readCachedDataset();
-      const idbPhotos = await readIdbTeamPhotos();
+      const [idbPhotos, idbChampions] = await Promise.all([
+        readIdbTeamPhotos(),
+        readIdbChampions(),
+      ]);
       if (cancelled) return;
       if (cached) {
         const withPhotos: MatchesAdminDataset = {
@@ -768,6 +921,9 @@ export default function AdminDataProvider({
         };
         currentDatasetRef.current = withPhotos;
         setMatchesDataset(withPhotos);
+      }
+      if (idbChampions && idbChampions.length > 0) {
+        setChampions(idbChampions);
       }
     };
     void hydrateCache();
@@ -900,12 +1056,31 @@ export default function AdminDataProvider({
       handleListenerError('teamPhotos')
     );
 
+    const unsubChampions = onSnapshot(
+      query(collection(db, 'champions'), limit(60)),
+      (snap) => {
+        if (cancelled) return;
+        const list: ChampionItem[] = [];
+        snap.forEach((docSnap) => {
+          const data = docSnap.data() as Record<string, unknown>;
+          const sanitized = sanitizeChampionItem({ ...data, id: docSnap.id });
+          if (sanitized) {
+            list.push(sanitized);
+          }
+        });
+        setChampions(list);
+        void writeIdbChampions(list);
+      },
+      handleListenerError('champions')
+    );
+
     return () => {
       cancelled = true;
       unsubMatches();
       unsubDefaultOverrides();
       unsubResults();
       unsubPhotos();
+      unsubChampions();
     };
   }, [rebuildMergedDataset]);
 
@@ -1161,12 +1336,59 @@ export default function AdminDataProvider({
     [mapWriteException]
   );
 
+  const saveChampion = useCallback(
+    async (champion: ChampionItem): Promise<CloudWriteResult> => {
+      const authCheck = getSignedInCloudUid();
+      if (!authCheck.uid) {
+        return { syncedToCloud: false, errorMessage: authCheck.errorMessage };
+      }
+      const rawClean = sanitizeId(champion.id);
+      const cleanId = (
+        rawClean.startsWith('champion-') ? rawClean : `champion-${rawClean}`
+      ).slice(0, 128);
+      const path = `champions/${cleanId}`;
+      try {
+        const payload = toFirestoreChampionDoc(
+          { ...champion, id: cleanId },
+          authCheck.uid
+        );
+        await setDoc(doc(db, 'champions', cleanId), payload);
+        return { syncedToCloud: true };
+      } catch (error) {
+        return mapWriteException(error, OperationType.WRITE, path);
+      }
+    },
+    [mapWriteException]
+  );
+
+  const removeChampion = useCallback(
+    async (championId: string): Promise<CloudWriteResult> => {
+      const authCheck = getSignedInCloudUid();
+      if (!authCheck.uid) {
+        return { syncedToCloud: false, errorMessage: authCheck.errorMessage };
+      }
+      const cleanRaw = sanitizeId(championId);
+      const targetId = (
+        cleanRaw.startsWith('champion-') ? cleanRaw : `champion-${cleanRaw}`
+      ).slice(0, 128);
+      const path = `champions/${targetId}`;
+      try {
+        await deleteDoc(doc(db, 'champions', targetId));
+        return { syncedToCloud: true };
+      } catch (error) {
+        return mapWriteException(error, OperationType.DELETE, path);
+      }
+    },
+    [mapWriteException]
+  );
+
   const contextValue = useMemo<AdminDataContextValue>(
     () => ({
       customMatches: matchesDataset.customMatches,
       defaultMatchOverrides: matchesDataset.defaultMatchOverrides,
       resultOverrides: matchesDataset.resultOverrides,
       customTeamPhotos: matchesDataset.teamPhotos,
+      champions,
       saveCustomMatch,
       updateMatchSchedule,
       removeCustomMatch,
@@ -1174,9 +1396,12 @@ export default function AdminDataProvider({
       removeMatchResult,
       saveTeamPhoto,
       removeTeamPhoto,
+      saveChampion,
+      removeChampion,
     }),
     [
       matchesDataset,
+      champions,
       saveCustomMatch,
       updateMatchSchedule,
       removeCustomMatch,
@@ -1184,6 +1409,8 @@ export default function AdminDataProvider({
       removeMatchResult,
       saveTeamPhoto,
       removeTeamPhoto,
+      saveChampion,
+      removeChampion,
     ]
   );
 
