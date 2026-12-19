@@ -237,8 +237,8 @@ function buildSportStandings(
   return rows.sort(
     (a, b) =>
       b.points - a.points ||
-      b.ga - a.ga ||
       b.gd - a.gd ||
+      b.ga - a.ga ||
       b.partaiPointDiff - a.partaiPointDiff ||
       b.won - a.won ||
       a.rw.localeCompare(b.rw)
@@ -1933,7 +1933,7 @@ export default function HubSection({
                         Klasemen Cabang Olahraga
                       </h4>
                       <p className="text-xs text-slate-400 mt-0.5">
-                        Klasemen otomatis diperbarui saat hasil pertandingan diinput (Menang 3 poin, Seri 1 poin, Kalah 0 poin).
+                        Klasemen otomatis diperbarui saat hasil pertandingan diinput (Menang 3 poin, Seri 1 poin, Kalah 0 poin · Peringkat berdasarkan Poin tertinggi lalu GD tertinggi).
                       </p>
                     </div>
                     <div className="flex items-center gap-2 overflow-x-auto pb-1.5 sm:pb-0 flex-nowrap sm:flex-wrap [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
